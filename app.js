@@ -6,7 +6,7 @@ import * as db from './js/db.js';
 import * as sfx from './js/sfx.js';
 
 // 版本號要和 sw.js 的 CACHE 一致；改了任何素材就兩邊一起 +1
-export const CACHE = 'mural-ar-v1';
+export const CACHE = 'mural-ar-v2';
 const GROUPS = 8;
 
 // 任務包：離線需要的所有檔案

@@ -104,3 +104,6 @@ h1 { margin: 6px 0 4px; font-size: 40px; letter-spacing: .08em; }
   .panel { left: auto; right: 16px; top: 72px; bottom: auto; max-height: calc(100% - 88px); width: 380px; margin: 0; overflow-y: auto; }
   .panel.hidden { transform: translateX(120%); }
 }
+
+/* 深色頁面上的主要按鈕改成橘色，才看得出是按鈕 */
+#map .btn.primary { background: var(--orange); border-color: var(--orange); color: #fff; box-shadow: 0 6px 20px #f08a2455; }

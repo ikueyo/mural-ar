@@ -1,5 +1,5 @@
 // Service Worker：程式檔先試網路（3 秒逾時就用快取），大型素材直接用快取
-const CACHE = 'mural-ar-v1'; // 和 app.js 的 CACHE 一起改
+const CACHE = 'mural-ar-v2'; // 和 app.js 的 CACHE 一起改
 
 self.addEventListener('install', () => self.skipWaiting());
 self.addEventListener('activate', (e) => {

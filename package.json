@@ -1,0 +1,11 @@
+{
+  "name": "mural-ar",
+  "private": true,
+  "description": "行健萬里路：高雄地標交通壁畫 AR 任務（MindAR + Three.js，可離線 PWA）",
+  "scripts": {
+    "serve": "python3 -m http.server 8000",
+    "layers": "python3 tools/make_layers.py tools/mural.jpg",
+    "targets": "python3 tools/compile_targets.py"
+  },
+  "dependencies": { "mind-ar": "1.2.5", "three": "0.160.0" }
+}

@@ -1,0 +1,14 @@
+<!doctype html><meta charset="utf-8"><body>
+<script type="module">
+import { Compiler } from '../vendor/mindar-image.prod.js';
+window.compileTargets = async (names) => {
+  const imgs = await Promise.all(names.map(n => new Promise((ok, err) => {
+    const im = new Image(); im.onload = () => ok(im); im.onerror = err; im.src = `../assets/targets/${n}.png`;
+  })));
+  const c = new Compiler();
+  await c.compileImageTargets(imgs, p => console.log('progress', p.toFixed(0)));
+  const buf = await c.exportData();
+  return Array.from(new Uint8Array(buf));
+};
+window.ready = true;
+</script>

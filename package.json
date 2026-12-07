@@ -1,12 +1,14 @@
 {
   "name": "mural-ar",
   "private": true,
-  "description": "行健萬里路：高雄地標交通壁畫 AR 任務（MindAR + Three.js，可離線 PWA）",
+  "description": "行健萬里路：掃描壁畫進入的互動學習網站（可離線 PWA）",
   "scripts": {
     "serve": "python3 -m http.server 8000",
-    
     "targets": "python3 tools/compile_targets.py",
     "test-assets": "python3 tools/make_test_assets.py tools/mural_gemini.jpg projects/boai"
   },
-  "dependencies": { "mind-ar": "1.2.5", "three": "0.160.0" }
+  "dependencies": {
+    "mind-ar": "1.2.5",
+    "three": "0.160.0"
+  }
 }

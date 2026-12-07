@@ -6,7 +6,7 @@ import * as db from './js/db.js';
 import * as sfx from './js/sfx.js';
 
 // 版本號要和 sw.js 的 CACHE 一致；改了任何素材就兩邊一起 +1
-export const CACHE = 'mural-ar-v2';
+export const CACHE = 'mural-ar-v3';
 const GROUPS = 8;
 
 // 任務包：離線需要的所有檔案
@@ -14,13 +14,14 @@ const PACK = [
   './', 'index.html', 'style.css', 'app.js', 'manifest.webmanifest', 'targets.html',
   'js/stops.js', 'js/scenes.js', 'js/db.js', 'js/sfx.js',
   'vendor/three.module.js', 'vendor/addons/renderers/CSS3DRenderer.js',
+  'vendor/addons/loaders/GLTFLoader.js', 'vendor/addons/utils/BufferGeometryUtils.js',
+  'assets/models/pagoda.glb',
   'vendor/mindar-image-three.prod.js', 'vendor/controller-mGt1s8dJ.js', 'vendor/ui-fBadYuor.js',
   'assets/targets/targets.mind',
   'assets/targets/station.png', 'assets/targets/pagoda.png', 'assets/targets/tram.png',
   'assets/layers/meta.json',
   'assets/layers/station_bg.png', 'assets/layers/station_roof.png', 'assets/layers/station_logo.png',
   'assets/layers/tram_body.png', 'assets/layers/tram_patch.png',
-  'assets/layers/dragon_head.png', 'assets/layers/tiger_head.png',
   'icons/icon-180.png', 'icons/icon-512.png',
 ];
 

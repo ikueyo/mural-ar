@@ -1,6 +1,7 @@
 // 每個地標的 2.5D 動畫。座標：辨識圖寬 = 1、高 = aspect，原點在圖中心
 import * as THREE from 'three';
 import * as sfx from './sfx.js';
+import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 
 const loader = new THREE.TextureLoader();
 const L = 'assets/layers/';
@@ -86,32 +87,45 @@ function tram(meta) {
   };
 }
 
-// ---------- 龍虎塔：龍頭、虎頭張口怒吼 ----------
-function pagoda(meta) {
-  const a = meta.aspect, g = new THREE.Group();
-  const heads = ['dragon', 'tiger'].map((k, i) => {
-    const [u, v] = meta[k];
-    const [x, y] = uv2xy(u, v, a);
-    const pivot = new THREE.Group(); pivot.position.set(x, y, 0.003);
-    const p = plane(`${k}_head.png`, 1, a); p.position.set(-x, -y, 0); p.renderOrder = 2 + i;
-    pivot.add(p); g.add(pivot);
-    const txt = textSprite('ROAR!', i ? '#ffcc00' : '#7cf08a'); txt.position.set(x, y + a * 0.42, 0.12); txt.visible = false; g.add(txt);
-    return { pivot, txt, delay: i * 1.4 };
+// ---------- 龍虎塔：Blender 做的 2.5D 骨架動畫（assets/models/pagoda.glb） ----------
+// 模型座標和辨識圖一致（寬 = 1、原點在中心、+Z 朝觀眾），各層前後錯開所以會有視差
+function pagoda() {
+  const g = new THREE.Group();
+  let mixer = null, actions = [];
+  new GLTFLoader().load('assets/models/pagoda.glb', (gltf) => {
+    const root = gltf.scene;
+    const meshes = [];
+    root.traverse((o) => {
+      if (!o.isMesh) return;
+      const map = o.material.map;
+      if (map) map.colorSpace = THREE.SRGBColorSpace;
+      // 壁畫要保持原本的顏色，不受光影響
+      o.material = new THREE.MeshBasicMaterial({ map, transparent: true, alphaTest: 0.02, depthWrite: false, side: THREE.DoubleSide });
+      meshes.push(o);
+    });
+    root.updateMatrixWorld(true);
+    // 依深度由後往前畫，透明邊緣才不會互相吃掉
+    meshes.map((m) => [m, m.getWorldPosition(new THREE.Vector3()).z]).sort((a, b) => a[1] - b[1])
+      .forEach(([m], i) => (m.renderOrder = i));
+    g.add(root);
+    mixer = new THREE.AnimationMixer(root);
+    actions = gltf.animations.map((clip) => {
+      const a = mixer.clipAction(clip); a.setLoop(THREE.LoopOnce); a.clampWhenFinished = true; return a;
+    });
+    actions.forEach((a) => { a.play(); a.time = 0; }); mixer.update(0); actions.forEach((a) => a.stop());
   });
+  let last = null;
   return {
     group: g,
-    start() { sfx.roar(); setTimeout(() => sfx.roar(), 1400); },
-    update(t) {
-      heads.forEach(({ pivot, txt, delay }) => {
-        const tt = t - delay;
-        const k = bump(tt, 0, 1.6);
-        const shake = k * 0.012 * Math.sin(tt * 60);
-        pivot.scale.setScalar(1 + k * 0.7);
-        pivot.position.z = 0.003 + k * 0.15;
-        pivot.rotation.z = shake * 4;
-        txt.visible = tt > 0.1 && tt < 1.8;
-        txt.scale.set(0.32 * (1 + k * 0.2), 0.1 * (1 + k * 0.2), 1);
-      });
+    start() {
+      actions.forEach((a) => { a.reset(); a.play(); });
+      last = performance.now();
+      setTimeout(() => sfx.roar(), 600);    // 龍
+      setTimeout(() => sfx.roar(), 2500);   // 虎
+    },
+    update() {
+      if (!mixer || last == null) return;
+      const now = performance.now(); mixer.update((now - last) / 1000); last = now;
     },
   };
 }

@@ -13,7 +13,7 @@
 |---|---|---|
 | 高雄車站 | 屋頂浮起並波動、站徽飛出旋轉 | 2.5D 切層與視差 |
 | 高雄輕軌 | 列車跳出牆面往前開，再倒回原位 | 跨出辨識範圍的動畫 + 補洞 |
-| 龍虎塔 | 龍頭、虎頭依序張口怒吼 | 局部放大動畫（之後換成 Wan2.2 影片） |
+| 龍虎塔 | Blender 2.5D 骨架動畫：龍抬頭張嘴、龍身起伏，虎頭前探、下顎張開 | glTF 模型＋分層視差 |
 
 英文台詞與題目在 `js/stops.js`，都是暫定內容，等課程計畫確定後再替換。
 
@@ -45,6 +45,26 @@ npm run targets                  # 用 headless Chrome 重新編譯 assets/targe
 `tools/compile_targets.py` 需要 Python Playwright 和 Chrome。
 
 **每次改完素材**，都要把 `app.js` 和 `sw.js` 裡的 `CACHE` 版本號一起加 1（例如 `mural-ar-v2`），iPad 才會重新下載任務包。
+
+## 龍虎塔的 Blender 流程（tools/blender/）
+
+龍虎塔用 Blender 做成 2.5D 紙劇場：把壁畫切成背景、雙塔、龍身、龍頭、下顎、口腔等圖層，
+依深度前後排開，頭和下顎用樞紐做動作，龍身和虎身用形狀鍵做呼吸起伏，最後匯出 `assets/models/pagoda.glb`，
+在 iPad 上由 Three.js 即時播放（AnimationMixer）。
+
+```bash
+# 1. 切圖層（在雲端或任何有 Python + OpenCV 的電腦）
+python3 tools/blender/make_pagoda_layers.py 壁畫照片.jpg 輸出資料夾
+# 2. 把輸出資料夾放到 Documents/mural-ar-blender/pagoda/，在 Blender 執行 build_pagoda.py
+#    （會建立 PagodaAR 場景、存成 pagoda.blend、匯出 pagoda.glb）
+# 3. pagoda.glb → assets/models/；target_pagoda.png → assets/targets/pagoda.png；npm run targets
+```
+
+在 Blender 裡可以直接調整關鍵影格（例如吼叫時間、張嘴幅度），改完重新匯出 glb 即可。
+`build_pagoda.py` 開頭的 `DEPTH_SCALE` 控制整體立體感。
+
+> 目前龍虎塔用的是 Gemini 重繪的壁畫圖，跟真實牆面細節不同，**到現場會辨識不到**；
+> 拿到牆面實拍照片後，要用 `make_pagoda_layers.py` 重新切層（依新照片修改 BOX 和多邊形座標）。
 
 ## 換成真人錄音
 

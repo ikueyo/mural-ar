@@ -5,8 +5,9 @@ import { STEPS, setFormatter, refreshTemplates } from './steps.js';
 import * as db from './db.js';
 import * as sfx from './sfx.js';
 
-// 版本號要和 sw.js 一致；改了程式或素材就兩邊一起 +1
-const CACHE = 'mural-play-v4';
+// 任務包的快取名稱（和 sw.js 相同）。名稱固定不變：更新程式時不用重新下載整包，
+// 有網路時會在背景自動檢查、只更新改過的檔案
+const CACHE = 'mural-pack';
 const GROUPS = 8;
 const CORE = [
   './', 'index.html', 'style.css', 'manifest.webmanifest', 'targets.html',
@@ -59,23 +60,47 @@ async function packReady() {
 }
 function updateGo() { $('#goBtn').disabled = !(state.group && state.ready); $('#skipScan').classList.toggle('hidden', !(state.group && state.ready)); }
 
-$('#packBtn').onclick = async () => {
+// 下載任務包。quiet = 背景自動下載／更新，不鎖按鈕
+let downloading = null;
+function downloadPack({ refresh = false } = {}) {
+  if (downloading) return downloading;
   const btn = $('#packBtn'), bar = $('#packBar'), msg = $('#packMsg');
-  btn.disabled = true;
-  try {
-    const files = await packFiles(), c = await caches.open(CACHE);
-    let n = 0;
-    for (const u of files) {
-      const r = await fetch(u, { cache: 'reload' });
-      if (!r.ok) throw new Error(u + ' ' + r.status);
-      await c.put(u, r);
-      bar.style.width = (++n / files.length) * 100 + '%'; msg.textContent = `下載中 ${n}/${files.length}`;
-    }
-    await navigator.storage?.persist?.();
-    state.ready = true; msg.textContent = '✅ 任務包已下載，可以離線使用了！';
-  } catch (e) { msg.textContent = '下載失敗，請確認網路後再試（' + e.message + '）'; }
-  finally { btn.disabled = false; updateGo(); }
-};
+  downloading = (async () => {
+    btn.disabled = true;
+    try {
+      const files = await packFiles(), c = await caches.open(CACHE);
+      let n = 0, updated = 0;
+      for (const u of files) {
+        const had = await c.match(u);
+        if (had && !refresh) { bar.style.width = (++n / files.length) * 100 + '%'; continue; }
+        // no-cache：讓瀏覽器帶 ETag 去問伺服器，沒改過的檔案只回 304，很快
+        const r = await fetch(u, { cache: 'no-cache' });
+        if (!r.ok) throw new Error(u + ' ' + r.status);
+        if (!had || had.headers.get('etag') !== r.headers.get('etag') || had.headers.get('last-modified') !== r.headers.get('last-modified')) { await c.put(u, r); updated++; }
+        bar.style.width = (++n / files.length) * 100 + '%';
+        if (!refresh || !had) msg.textContent = `下載中 ${n}/${files.length}`;
+      }
+      const persisted = await navigator.storage?.persist?.().catch(() => false);
+      state.ready = true;
+      msg.textContent = refresh
+        ? (updated ? `✅ 已在背景更新 ${updated} 個檔案，可以離線使用。` : '✅ 任務包是最新版，可以離線使用。')
+        : '✅ 任務包已下載，可以離線使用了！';
+      if (persisted === false && !refresh) msg.textContent += '（建議加入主畫面，iPad 比較不會自動清掉）';
+    } catch (e) {
+      if (!state.ready) msg.textContent = '下載失敗，請確認網路後再試（' + e.message + '）';
+      else if (!refresh) msg.textContent = '更新失敗，先用目前的任務包（' + e.message + '）';
+    } finally { btn.disabled = false; downloading = null; updateGo(); }
+  })();
+  return downloading;
+}
+$('#packBtn').onclick = () => downloadPack({ refresh: state.ready });
+
+// iPad：Safari 和「加入主畫面」的圖示是分開存資料的，提醒老師從主畫面圖示打開
+function standaloneHint() {
+  const ios = /iPad|iPhone|iPod/.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
+  const standalone = navigator.standalone || matchMedia('(display-mode: standalone)').matches;
+  $('#homeHint').classList.toggle('hidden', !(ios && !standalone));
+}
 
 // ---------- 掃描進入 ----------
 $('#goBtn').onclick = async () => {
@@ -292,9 +317,12 @@ if (PREVIEW) {
 (async () => {
   if (PREVIEW) return;
   if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js').catch(() => {});
+  standaloneHint();
   state.ready = await packReady();
-  if (state.ready) { $('#packBar').style.width = '100%'; $('#packMsg').textContent = '✅ 任務包已在這台 iPad 上，可以離線使用。'; }
+  if (state.ready) { $('#packBar').style.width = '100%'; $('#packMsg').textContent = '✅ 任務包已在這台 iPad 上，可以離線使用。'; $('#packBtn').textContent = '① 檢查更新'; }
   const g = localStorage.getItem('group');
   if (g) pick.children[Number(g) - 1]?.click();
   updateGo();
+  // 有網路就自動處理：還沒下載 → 自動下載；已經下載 → 背景檢查更新
+  if (navigator.onLine) downloadPack({ refresh: state.ready }).then(() => ($('#packBtn').textContent = '① 檢查更新'));
 })();

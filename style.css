@@ -190,3 +190,5 @@ body.preview .top.overlay .pill[data-go] { display: none; }
 .scan-overlay .slot { position: absolute; inset: 0; border: 0; padding: 0; }
 .scan-overlay .slot::before { display: none; }
 .scan-overlay #scanView { position: absolute; inset: 0; }
+
+.note-ios { background: #fff3c4; border-radius: 10px; padding: 8px 10px; font-size: 14px; color: #6b5a20; margin: 6px 0; }

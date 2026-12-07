@@ -42,6 +42,10 @@ export class Runtime {
     this.taps = {};
   }
   setStepRules(rules) { this.stepRules = rules || []; }
+  // 文字裡的 {變數名稱} 換成目前的值
+  fmt(text) {
+    return String(text ?? '').replace(/\{([^{}]+)\}/g, (m, k) => (k in this.vars ? String(this.vars[k]) : m));
+  }
 
   // 舊格式 onTap 轉成規則（相容 v0）
   legacyRules() {
@@ -96,9 +100,9 @@ export class Runtime {
       case 'stopAnim': if (o) m.stopAnim(o); break;
       case 'costume': if (o) m.setCostume(o, a.name || 'default'); break;
       case 'reset': if (o) m.reset(o); break;
-      case 'say': this.hooks.say?.(a.text, a.audio); break;
+      case 'say': this.hooks.say?.(this.fmt(a.text), a.audio); break;
       case 'sound': sfx[a.name]?.(); break;
-      case 'message': this.hooks.message?.(a.text); break;
+      case 'message': this.hooks.message?.(this.fmt(a.text)); break;
       case 'wait': await new Promise((r) => setTimeout(r, ms ?? 1000)); break;
       case 'setVar': this.setVar(a.var, a.value); break;
       case 'addVar': this.setVar(a.var, Number(this.vars[a.var] || 0) + Number(a.value || 0)); break;

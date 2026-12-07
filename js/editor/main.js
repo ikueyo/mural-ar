@@ -34,7 +34,7 @@ function putFile(path, blob) {
 }
 
 // ---------- 存檔格式 ----------
-const OBJ_KEYS = ['id', 'label', 'kind', 'image', 'x', 'y', 'w', 'h', 'visible', 'locked', 'idle', 'costumes', 'anim', 'button'];
+const OBJ_KEYS = ['id', 'label', 'kind', 'image', 'x', 'y', 'w', 'h', 'visible', 'locked', 'idle', 'costumes', 'anim', 'button', 'shape', 'look'];
 function serialize(p = E.proj) {
   const clean = (v) => JSON.parse(JSON.stringify(v ?? null));
   return {
@@ -279,6 +279,15 @@ function addButton() {
   prepareObject(o, E.proj, url).then(() => { E.proj.objects.push(o); E.mural.addObject(o); changed({ list: true }); select({ type: 'object', id }); });
 }
 
+function addHotspot() {
+  if (!E.proj) return;
+  const id = uniqueId('hotspot', new Set(E.proj.objects.map((o) => o.id)));
+  const r = $('#canvas').getBoundingClientRect(), c = E.mural.toWorld(r.left + r.width / 2, r.top + r.height / 2);
+  const w = Math.round(E.proj.canvas.width * 0.08);
+  const o = { id, kind: 'hotspot', label: { zh: '熱點', en: '' }, x: Math.round(c.x - w / 2), y: Math.round(c.y - w / 2), w, h: w, visible: true, shape: 'ellipse', look: 'none' };
+  prepareObject(o, E.proj, url).then(() => { E.proj.objects.push(o); E.mural.addObject(o); changed({ list: true }); select({ type: 'object', id }); });
+}
+
 // ---------- 參照更新（改 id 時） ----------
 function renameRefs(kind, from, to) {
   const keys = kind === 'object' ? ['target', 'require', 'objects', 'highlight'] : kind === 'var' ? ['var'] : kind === 'level' ? ['unlock', 'level', 'target'] : [];
@@ -307,10 +316,10 @@ function renderList() {
   if (!E.proj) return;
   const p = E.proj;
   if (E.tab === 'objects') {
-    L.append(h('div', { class: 'acts-row' }, btn('＋ 匯入圖片／動畫', () => $('#fImg').click(), 'add'), btn('＋ 按鈕', addButton, 'add'), btn('🖼 更換背景', changeBackground, 'small')));
+    L.append(h('div', { class: 'acts-row' }, btn('＋ 匯入圖片／動畫', () => $('#fImg').click(), 'add'), btn('＋ 按鈕', addButton, 'add'), btn('＋ 熱點', addHotspot, 'add'), btn('🖼 更換背景', changeBackground, 'small')));
     L.append(h('p', { class: 'muted' }, '清單越下面的物件疊在越上層'));
     p.objects.forEach((o, i) => {
-      const thumb = o.kind === 'button' ? h('span', { class: 'tag' }, '🔘') : (() => { const c = h('canvas', { width: 36, height: 28 }); const g = c.getContext('2d'); const k = Math.min(36 / o.nw, 28 / o.nh); g.drawImage(o._costumes.default.canvas, (36 - o.nw * k) / 2, (28 - o.nh * k) / 2, o.nw * k, o.nh * k); return c; })();
+      const thumb = o.kind === 'button' ? h('span', { class: 'tag' }, '🔘') : o.kind === 'hotspot' ? h('span', { class: 'tag' }, '🎯') : (() => { const c = h('canvas', { width: 36, height: 28 }); const g = c.getContext('2d'); const k = Math.min(36 / o.nw, 28 / o.nh); g.drawImage(o._costumes.default.canvas, (36 - o.nw * k) / 2, (28 - o.nh * k) / 2, o.nw * k, o.nh * k); return c; })();
       L.append(h('div', { class: 'item' + (isSel('object', o.id) ? ' on' : ''), onclick: () => select({ type: 'object', id: o.id }) },
         thumb, h('span', { class: 'nm' }, o.label?.zh || o.id), o.anim ? h('span', { class: 'tag', title: '有去背動畫' }, '🎞') : null,
         o.visible === false ? h('span', { class: 'tag', title: '一開始隱藏' }, '🙈') : null, o.locked ? h('span', { class: 'tag' }, '🔒') : null,
@@ -333,16 +342,21 @@ function renderList() {
       const id = uniqueId('lv', new Set(p.levels.map((l) => l.id)));
       p.levels.push({ id, landmark: '', title: { zh: '新關卡', en: '' }, unlock: [], reward: { stamp: true, word: '' }, steps: [] });
       changed({ list: true }); select({ type: 'level', id });
-    }, 'add')));
+    }, 'add'), btn('✨ 從範本建立', () => select({ type: 'templates' }), 'add'),
+      h('label', { class: 'ebtn small' }, '⬆ 匯入關卡包', h('input', { type: 'file', accept: '.zip', hidden: true, onchange: (e) => { const f = e.target.files[0]; e.target.value = ''; if (f) importPack(f); } }))));
     for (const lv of p.levels) L.append(h('div', { class: 'item' + (isSel('level', lv.id) ? ' on' : ''), onclick: () => select({ type: 'level', id: lv.id }) },
       '🎯', h('span', { class: 'nm' }, lv.title?.zh || lv.id), h('span', { class: 'tag' }, `${lv.steps.length} 步`)));
   }
   if (E.tab === 'vars') {
     L.append(h('p', { class: 'muted' }, '變數用來記分數、記住學生找到幾個東西等等，可以在規則的「如果」裡判斷。'));
-    p.variables.forEach((v, i) => L.append(h('div', { class: 'vrow' },
+    p.variables.forEach((v, i) => L.append(h('div', { class: 'vbox' }, h('div', { class: 'vrow' },
       txt(v.name, (val) => { renameRefs('var', v.name, val); v.name = val; changed(); }, { placeholder: '名稱' }),
       txt(String(v.initial ?? 0), (val) => { v.initial = val === 'true' ? true : val === 'false' ? false : (val !== '' && !isNaN(val) ? Number(val) : val); changed(); }, { placeholder: '初始值', class: 'w-s' }),
-      btn('✕', () => { p.variables.splice(i, 1); changed({ list: true }); }, 'icon'))));
+      btn('✕', () => { p.variables.splice(i, 1); changed({ list: true }); }, 'icon')),
+      h('div', { class: 'vrow' }, chk(v.show, (val) => { v.show = val || undefined; changed({ list: true }); }, '顯示在計分欄'),
+        v.show ? txt(v.icon, (val) => { v.icon = val; changed(); }, { placeholder: '圖示', class: 'w-s' }) : null,
+        v.show ? txt(v.label, (val) => { v.label = val; changed(); }, { placeholder: '顯示名稱' }) : null))));
+    L.append(h('p', { class: 'muted' }, '在訊息、說英文、題目、按鈕文字裡寫 {變數名稱}，就會顯示目前的數值。'));
     L.append(btn('＋ 變數', () => { p.variables.push({ name: uniqueId('分數', new Set(p.variables.map((v) => v.name))), initial: 0 }); changed({ list: true }); }, 'add'));
   }
   if (E.tab === 'rules') {
@@ -379,6 +393,7 @@ function renderProps() {
   if (s.type === 'object') return renderObjectProps(P, E.proj.objById[s.id]);
   if (s.type === 'landmark') return renderLandmarkProps(P, E.proj.landmarkById[s.id]);
   if (s.type === 'level') return renderLevelProps(P, E.proj.levelById[s.id]);
+  if (s.type === 'templates') return renderTemplates(P);
   if (s.type === 'rule') {
     const r = E.proj.rules[s.id]; if (!r) return;
     P.append(h('h3', {}, '⚡ 規則'), ruleEditor(E, r, () => changed(), () => { E.proj.rules.splice(s.id, 1); E.sel = null; changed({ list: true, props: true }); }));
@@ -397,7 +412,7 @@ function renderProjectProps(P) {
 function renderObjectProps(P, o) {
   if (!o) return;
   const set = (k, refresh = true) => (v) => { o[k] = v; if (refresh) refreshObject(o); changed(); };
-  const head = h('h3', {}, o.kind === 'button' ? '🔘 按鈕' : '🖼 物件', h('span', {},
+  const head = h('h3', {}, o.kind === 'button' ? '🔘 按鈕' : o.kind === 'hotspot' ? '🎯 熱點' : '🖼 物件', h('span', {},
     btn('複製', () => duplicate(o), 'small'), ' ', btn('刪除', () => removeObject(o), 'danger small')));
   P.append(head,
     row(field('中文名稱', txt(o.label?.zh, (v) => { o.label = { ...o.label, zh: v }; changed({ markers: false }); renderListSoon(); })),
@@ -408,22 +423,29 @@ function renderObjectProps(P, o) {
       renameRefs('object', o.id, v); o.id = v; o.el.dataset.id = v; E.sel.id = v; changed({ list: true, props: true });
     } })),
     row(...['x', 'y', 'w', 'h'].map((k) => field({ x: 'X', y: 'Y', w: '寬', h: '高' }[k], num(Math.round(o[k]), (v) => { if (v == null) return;
-      if (k === 'w' && o.kind !== 'button' && keepRatio) { o.h = Math.round(v * o.nh / o.nw); }
-      if (k === 'h' && o.kind !== 'button' && keepRatio) { o.w = Math.round(v * o.nw / o.nh); }
+      if (k === 'w' && o.kind === 'image' && keepRatio) { o.h = Math.round(v * o.nh / o.nw); }
+      if (k === 'h' && o.kind === 'image' && keepRatio) { o.w = Math.round(v * o.nw / o.nh); }
       o[k] = v; refreshObject(o); updateXYFields(o); changed(); }, { 'data-k': k })))),
-    row(chk(keepRatio, (v) => (keepRatio = v), '鎖定比例'), o.kind !== 'button' ? btn('原始大小', () => { o.w = o.nw; o.h = o.nh; if (o.full) { o.x = o.srcBox.x; o.y = o.srcBox.y; } refreshObject(o); updateXYFields(o); changed(); }, 'small') : null),
+    row(chk(keepRatio, (v) => (keepRatio = v), '鎖定比例'), o.kind === 'image' ? btn('原始大小', () => { o.w = o.nw; o.h = o.nh; if (o.full) { o.x = o.srcBox.x; o.y = o.srcBox.y; } refreshObject(o); updateXYFields(o); changed(); }, 'small') : null),
     row(chk(o.visible !== false, (v) => { o.visible = v; refreshObject(o); changed(); renderListSoon(); }, '一開始就顯示'),
       chk(o.locked, (v) => { o.locked = v || undefined; changed(); renderListSoon(); }, '鎖定（不能拖曳）')),
     field('平常的小動作', sel(Object.entries(IDLE_NAMES), o.idle || 'none', (v) => { o.idle = v === 'none' ? undefined : v; refreshObject(o); changed(); })));
 
-  if (o.kind === 'button') {
+  if (o.kind === 'hotspot') {
+    const hset = (k) => (v) => { o[k] = v; E.mural.renderContent(o); changed(); };
+    P.append(h('div', { class: 'sec' }, h('h4', {}, '熱點樣式'),
+      row(field('形狀', sel([['ellipse', '圓形'], ['rect', '方形']], o.shape || 'ellipse', hset('shape'))),
+        field('學生看到的樣子', sel([['none', '隱形（要自己找）'], ['pulse', '閃爍的點'], ['outline', '虛線外框']], o.look || 'none', hset('look')))),
+      h('p', { class: 'muted' }, '熱點是畫在壁畫上的可點區域，不需要去背的圖片。編輯時永遠看得到橘色框，學生端依「樣子」顯示。')));
+  } else if (o.kind === 'button') {
     const b = o.button ||= {};
     const bset = (k) => (v) => { b[k] = v; E.mural.renderContent(o); changed(); };
     P.append(h('div', { class: 'sec' }, h('h4', {}, '按鈕樣式'),
       field('文字', txt(b.text, bset('text'))),
       row(field('底色', h('input', { type: 'color', value: b.bg || '#f08a24', oninput: (e) => bset('bg')(e.target.value) })),
         field('字色', h('input', { type: 'color', value: b.color || '#ffffff', oninput: (e) => bset('color')(e.target.value) })),
-        field('字大小', num(b.size, bset('size'))), field('圓角', num(b.radius, bset('radius'))))));
+        field('字大小', num(b.size, bset('size'))), field('圓角', num(b.radius, bset('radius')))),
+      h('p', { class: 'muted' }, '文字裡可以用 {變數名稱} 顯示變數，例如「已找到 {找到的猴子} 隻」。')));
   } else {
     // 造型
     const cs = h('div', { class: 'sec' }, h('h4', {}, '造型（同一個物件的其他樣子，可以用動作「換造型」切換）'));
@@ -508,6 +530,7 @@ function renderLevelProps(P, lv) {
   if (!lv) return;
   const p = E.proj;
   P.append(h('h3', {}, '🎯 關卡', h('span', {}, btn('▶ 測試這一關', () => startTest(lv.id), 'small'), ' ',
+    btn('複製', () => duplicateLevel(lv), 'small'), ' ', btn('⬇ 關卡包', () => exportPack(lv), 'small'), ' ',
     btn('刪除', () => { if (!confirm('確定刪除這一關？')) return; p.levels.splice(p.levels.indexOf(lv), 1); E.sel = null; changed({ list: true, props: true }); }, 'danger small'))),
     row(field('中文標題', txt(lv.title?.zh, (v) => { lv.title = { ...lv.title, zh: v }; changed(); renderListSoon(); })), field('英文標題', txt(lv.title?.en, (v) => { lv.title = { ...lv.title, en: v }; changed(); }))),
     row(field('屬於哪個地標', sel([['', '（選地標）'], ...p.landmarks.map((l) => [l.id, l.name?.zh || l.id])], lv.landmark, (v) => {
@@ -529,9 +552,151 @@ function renderLevelProps(P, lv) {
     if (t === 'choice') Object.assign(s, { options: [], answer: '' });
     if (t === 'wall') Object.assign(s, { input: 'number', answer: null });
     if (t === 'custom') Object.assign(s, { rules: [], done: [] });
+    if (t === 'hotspot') Object.assign(s, { targets: [], mode: 'all' });
+    if (t === 'order') Object.assign(s, { items: [] });
+    if (t === 'fill') Object.assign(s, { text: '', answers: [], bank: [] });
+    if (t === 'memory' || t === 'drag') Object.assign(s, { pairs: [] });
+    if (t === 'scan') Object.assign(s, { target: 0 });
     lv.steps.push(s); E.stepOpen = lv.steps.length - 1; changed({ props: true });
   }, 'add')));
   P.append(box);
+}
+
+// ---------- 關卡：複製、範本、關卡包 ----------
+const clone = (v) => JSON.parse(JSON.stringify(v));
+function duplicateLevel(lv) {
+  const p = E.proj, copy = clone(lv);
+  copy.id = uniqueId(lv.id + '_copy', new Set(p.levels.map((l) => l.id)));
+  copy.title = { ...copy.title, zh: (copy.title?.zh || '') + '（複製）' };
+  const lm = p.landmarkById[lv.landmark];
+  if (lm) {                                          // 地標也複製一份，地圖上才點得到
+    const lm2 = clone(lm); delete lm2.bbox;
+    lm2.id = uniqueId(lm.id + '_copy', new Set(p.landmarks.map((l) => l.id)));
+    lm2.name = { ...lm2.name, zh: (lm2.name?.zh || '') + '（複製）' }; lm2.level = copy.id;
+    if (lm2.marker) lm2.marker = [lm2.marker[0] + 60, lm2.marker[1] + 60];
+    p.landmarks.push(lm2); copy.landmark = lm2.id;
+  }
+  p.levels.push(copy); changed({ list: true }); select({ type: 'level', id: copy.id });
+  toast('已複製這一關（地標也一起複製了）');
+}
+
+const TEMPLATES = {
+  vocab: { name: '📚 認識單字', desc: '點點看 → 把英文單字拖到物件上 → 朗讀。適合介紹新單字。', min: 1 },
+  hunt: { name: '🔍 尋寶', desc: '在數位壁畫上找出物件 → 到牆前數一數 → 單選題確認。', min: 1 },
+  memory: { name: '🃏 記憶翻牌', desc: '物件圖卡配英文字卡 → 填空 → 朗讀。適合複習單字。', min: 2 },
+  escape: { name: '🔐 密室三道鎖', desc: '找出熱點 → 填空 → 到牆前掃描解鎖。適合當最後一關。', min: 1 },
+};
+function buildTemplate(kind, ids, title) {
+  const p = E.proj, os = ids.map((id) => p.objById[id]).filter(Boolean);
+  const en = (o) => o.label?.en || o.label?.zh || o.id;
+  const list = (arr) => arr.length < 2 ? arr.join('') : arr.slice(0, -1).join(', ') + ' and ' + arr.at(-1);
+  const article = (w) => (/^[aeiou]/i.test(w) ? 'an ' : 'a ') + w;
+  const words = os.map(en);
+  const steps = {
+    vocab: [
+      { type: 'explore', prompt: `點點看：${os.map((o) => o.label?.zh || o.id).join('、')}`, require: ids },
+      { type: 'drag', prompt: '把英文單字拖到壁畫裡對應的東西上。', pairs: os.map((o) => [o.id, en(o)]) },
+      { type: 'speak', prompt: '朗讀員請唸：', text: `I can see ${list(words.map(article))}.` },
+    ],
+    hunt: [
+      { type: 'hotspot', prompt: `在畫裡找到：${os.map((o) => o.label?.zh || o.id).join('、')}`, targets: ids, mode: 'all' },
+      { type: 'wall', prompt: '走到壁畫前數一數（請老師設定題目與答案）', input: 'number', answer: null },
+      { type: 'choice', prompt: `What is this? This is ${article('____')}.`, options: shuffleArr([...words.slice(0, 3), 'bird', 'car'].slice(0, 3)), answer: words[0] },
+    ],
+    memory: [
+      { type: 'memory', prompt: '翻牌配對：把圖卡和英文字卡配成對。', pairs: os.filter((o) => o.kind === 'image').map((o) => [o.id, en(o)]) },
+      { type: 'fill', prompt: '把句子填完整：', text: `This is ${article('___')}.`.replace('a ___', '___').replace('an ___', '___'), answers: [article(words[0])], bank: words.slice(0, 4).map(article) },
+      { type: 'speak', prompt: '朗讀員請唸：', text: `This is ${article(words[0])}.` },
+    ],
+    escape: [
+      { type: 'hotspot', prompt: `第一道鎖：在畫裡找到「${os[0]?.label?.zh || ''}」`, targets: [ids[0]], mode: 'all' },
+      { type: 'fill', prompt: '第二道鎖：把密語填完整', text: 'The password is ___.', answers: [words[0]], bank: shuffleArr([...new Set([...words, 'apple', 'cat'])]).slice(0, 4) },
+      { type: 'scan', prompt: '第三道鎖：到壁畫前掃描，打開大門！', target: 0 },
+    ],
+  }[kind];
+  if (kind === 'hunt' && !steps[2].options.includes(words[0])) steps[2].options[0] = words[0];
+  const lvId = uniqueId('lv_' + kind, new Set(p.levels.map((l) => l.id)));
+  const lmId = uniqueId('lm_' + kind, new Set(p.landmarks.map((l) => l.id)));
+  p.landmarks.push({ id: lmId, name: { zh: title, en: '' }, objects: ids, level: lvId });
+  p.levels.push({ id: lvId, landmark: lmId, title: { zh: title, en: '' }, unlock: [], reward: { stamp: true, word: words[0] || '' }, steps });
+  return lvId;
+}
+function shuffleArr(a) { return a.map((v) => [Math.random(), v]).sort((x, y) => x[0] - y[0]).map((x) => x[1]); }
+function renderTemplates(P) {
+  const st = renderTemplates.st ||= { kind: 'vocab', ids: [], title: '' };
+  P.append(h('h3', {}, '✨ 從範本建立關卡'),
+    h('p', { class: 'muted' }, '選一種範本和要用的物件，就會自動建好地標和整關步驟，之後再改題目文字就好。物件的英文名稱會拿來出題，請先在物件分頁填好。'),
+    ...Object.entries(TEMPLATES).map(([k, t]) => h('div', { class: 'tpl-card' + (st.kind === k ? ' on' : ''), onclick: () => { st.kind = k; renderProps(); } }, h('b', {}, t.name), h('p', {}, t.desc))),
+    field('用哪些物件', multi(E.proj.objects.filter((o) => o.kind !== 'button').map((o) => [o.id, `${o.label?.zh || o.id}${o.label?.en ? '（' + o.label.en + '）' : '（還沒有英文名稱）'}`]), st.ids, (v) => (st.ids = v))),
+    field('關卡名稱', txt(st.title, (v) => (st.title = v), { placeholder: '例如：認識交通工具' })),
+    btn('建立關卡', () => {
+      const t = TEMPLATES[st.kind];
+      if (st.ids.length < t.min) return toast(`這個範本至少要選 ${t.min} 個物件`);
+      const id = buildTemplate(st.kind, st.ids, st.title || t.name.slice(3));
+      renderTemplates.st = null; changed(); document.querySelector('#tabs [data-tab=levels]').click(); select({ type: 'level', id }); toast('關卡建好了，記得檢查題目和答案');
+    }, 'primary'));
+}
+
+// 關卡包：一關＋它的地標、用到的物件（含圖檔）、規則、變數，打包成 zip，可以匯入別的專案
+function refsOfLevel(lv) {
+  const p = E.proj, ids = new Set(p.landmarkById[lv.landmark]?.objects || []);
+  const walk = (v, key) => {
+    if (Array.isArray(v)) { if (key === 'pairs') v.forEach((x) => Array.isArray(x) && ids.add(x[0])); else v.forEach((x) => walk(x, key)); return; }
+    if (v && typeof v === 'object') { for (const [k, x] of Object.entries(v)) walk(x, k); return; }
+    if (['target', 'require', 'targets', 'highlight'].includes(key) && typeof v === 'string') ids.add(v);
+  };
+  walk(lv.steps);
+  const objs = p.objects.filter((o) => ids.has(o.id));
+  const rules = p.rules.filter((r) => r.when?.event === 'tap' && ids.has(r.when.target));
+  const text = JSON.stringify([lv, rules]);
+  const vars = p.variables.filter((v) => text.includes(`"${v.name}"`) || text.includes(`{${v.name}}`));
+  return { objs, rules, vars };
+}
+async function exportPack(lv) {
+  const { objs, rules, vars } = refsOfLevel(lv);
+  const lm = E.proj.landmarkById[lv.landmark];
+  const pack = { format: 'mural-levelpack/1', canvas: clone(E.proj.canvas), level: clone(lv), landmark: lm ? (({ bbox, ...x }) => clone(x))(lm) : null,
+    objects: serialize().objects.filter((o) => objs.some((x) => x.id === o.id)), rules: clone(rules), variables: clone(vars) };
+  const zip = new JSZip();
+  zip.file('levelpack.json', JSON.stringify(pack, null, 1));
+  for (const o of pack.objects) for (const f of [o.image, o.anim?.image, ...(o.costumes || []).map((c) => c.image)]) if (f && E.files.has(f)) zip.file(f, E.files.get(f));
+  const blob = await zip.generateAsync({ type: 'blob' });
+  h('a', { href: URL.createObjectURL(blob), download: `關卡包-${lv.title?.zh || lv.id}.zip` }).click();
+  toast(`已匯出關卡包（${pack.objects.length} 個物件）`);
+}
+async function importPack(file) {
+  if (!E.proj) return toast('先開啟或建立專案');
+  const zip = await JSZip.loadAsync(file);
+  const pj = zip.file('levelpack.json'); if (!pj) return toast('這不是關卡包（找不到 levelpack.json）');
+  const pack = JSON.parse(await pj.async('string')), p = E.proj;
+  const renames = {}, taken = new Set(p.objects.map((o) => o.id));
+  for (const o of pack.objects) { const id = uniqueId(o.id, taken); taken.add(id); if (id !== o.id) renames[o.id] = id; }
+  const lvId = uniqueId(pack.level.id, new Set(p.levels.map((l) => l.id)));
+  const lmId = pack.landmark ? uniqueId(pack.landmark.id, new Set(p.landmarks.map((l) => l.id))) : '';
+  const fix = (v, key) => {                              // 把包裡的代號換成不衝突的新代號
+    if (Array.isArray(v)) return key === 'pairs' ? v.map((x) => (Array.isArray(x) ? [renames[x[0]] || x[0], x[1]] : x)) : v.map((x) => fix(x, key));
+    if (v && typeof v === 'object') { for (const k of Object.keys(v)) v[k] = fix(v[k], k); return v; }
+    return ['target', 'require', 'targets', 'highlight', 'objects'].includes(key) && renames[v] ? renames[v] : v;
+  };
+  const sameCanvas = !pack.canvas || (pack.canvas.width === p.canvas.width && pack.canvas.height === p.canvas.height);
+  for (const o of pack.objects) {
+    const old = o.id, newId = renames[old] || old;
+    const rp = (f) => (f && renames[old] ? f.replace(new RegExp('^(objects|anims)/' + old.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')), `$1/${newId}`) : f);
+    for (const f of [o.image, o.anim?.image, ...(o.costumes || []).map((c) => c.image)]) {
+      const z = f && zip.file(f); if (z) putFile(rp(f), await z.async('blob'));
+    }
+    o.id = newId; o.image = rp(o.image); if (o.anim) o.anim.image = rp(o.anim.image); for (const c of o.costumes || []) c.image = rp(c.image);
+    await prepareObject(o, p, url);
+    if (o.anim?.image && E.files.has(o.anim.image)) o._animBlob = E.files.get(o.anim.image);
+    p.objects.push(o); E.mural.addObject(o);
+  }
+  const lv = fix(pack.level); lv.id = lvId; lv.landmark = lmId; lv.unlock = (lv.unlock || []).filter((id) => p.levelById[id]);
+  p.levels.push(lv);
+  if (pack.landmark) { const lm = fix(pack.landmark); lm.id = lmId; lm.level = lvId; p.landmarks.push(lm); }
+  for (const r of pack.rules || []) p.rules.push(fix(r));
+  for (const v of pack.variables || []) if (!p.variables.some((x) => x.name === v.name)) p.variables.push(v);
+  changed(); document.querySelector('#tabs [data-tab=levels]').click(); select({ type: 'level', id: lvId });
+  toast(`已匯入「${lv.title?.zh || lvId}」${Object.keys(renames).length ? `（${Object.keys(renames).length} 個物件代號重複，已自動改名）` : ''}${sameCanvas ? '' : '；注意：壁畫尺寸不同，物件位置可能要重新擺'}`, 4000);
 }
 
 // ---------- 在畫面上選位置、試跑動作 ----------

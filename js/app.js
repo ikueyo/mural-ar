@@ -1,12 +1,12 @@
 import { loadProject, projectFiles } from './project.js';
 import { Mural } from './mural.js';
 import { Runtime } from './runtime.js';
-import { STEPS } from './steps.js';
+import { STEPS, setFormatter, refreshTemplates } from './steps.js';
 import * as db from './db.js';
 import * as sfx from './sfx.js';
 
 // 版本號要和 sw.js 一致；改了程式或素材就兩邊一起 +1
-const CACHE = 'mural-play-v3';
+const CACHE = 'mural-play-v4';
 const GROUPS = 8;
 const CORE = [
   './', 'index.html', 'style.css', 'manifest.webmanifest', 'targets.html',
@@ -101,18 +101,42 @@ async function enterMural() {
     $('#loading').classList.remove('hidden');
     state.proj = await loadProject((k) => ($('#loadBar').style.width = k * 100 + '%'), state.source);
     for (const o of state.proj.objects) if (o.anim?.image && state.files?.[o.anim.image]) o._animBlob = state.files[o.anim.image];
-    state.mural = new Mural($('#muralView'), state.proj, { onTapObject, onTapEmpty: () => {} });
+    state.mural = new Mural($('#muralView'), state.proj, {
+      onTapObject, onTapEmpty: (w) => state.ctx?.onEmptyTap?.(w),
+      fmt: (t) => (state.rt ? state.rt.fmt(t) : t),
+    });
     state.rt = new Runtime(state.proj, state.mural, {
       say, message: (t) => toast(t, 2600),
       completeStep: () => state.ctx?.complete(),
-      onChange: () => state.ctx?.onChange?.(),
+      onChange: () => { state.ctx?.onChange?.(); varsChanged(); },
     });
+    setFormatter((t) => state.rt.fmt(t));
+    state.mural.refreshTexts();
     $('#loading').classList.add('hidden');
   }
   state.mural.fitAll(false);
   refreshMarkers();
   updateRouteHint();
+  renderHud();
   state.rt.dispatch('enter');
+}
+
+// ---------- 計分欄：勾選「顯示在畫面上」的變數 ----------
+function renderHud() {
+  const vs = (state.proj.variables || []).filter((v) => v.show);
+  $('#hud').innerHTML = vs.map((v) => `<span class="pill hud-item" data-var="${v.name}">${v.icon || '⭐'} ${v.label || v.name} <b></b></span>`).join('');
+  updateHud();
+}
+function updateHud() {
+  $('#hud').querySelectorAll('[data-var]').forEach((el) => {
+    const b = el.querySelector('b'), v = String(state.rt.vars[el.dataset.var] ?? '');
+    if (b.textContent !== v) { b.textContent = v; el.animate([{ transform: 'scale(1.25)' }, { transform: 'scale(1)' }], { duration: 300 }); }
+  });
+}
+let varTimer;
+function varsChanged() {
+  clearTimeout(varTimer);
+  varTimer = setTimeout(() => { updateHud(); state.mural.refreshTexts(); refreshTemplates($('#panel')); }, 0);
 }
 
 // ---------- 地圖 ----------
@@ -137,7 +161,22 @@ function onTapObject(o) {
   state.rt.dispatch('tap', o.id);
   if (state.level) { state.ctx?.onObjectTap?.(o); return; }
   // 地圖模式：圖片物件顯示中英名稱
-  if (o.kind !== 'button' && o.label?.zh) toast(`${o.label.zh}  ${o.label.en || ''}`, 1500);
+  if (o.kind === 'image' && o.label?.zh) toast(`${o.label.zh}  ${o.label.en || ''}`, 1500);
+}
+
+// ---------- 掃描解鎖（關卡中）：把相機畫面搬進覆蓋層 ----------
+async function scanFor(target) {
+  const { startScan, stopScan } = await import('./scan.js');
+  const ov = $('#scanOverlay'), view = $('#scanView');
+  ov.querySelector('.slot').appendChild(view); ov.classList.remove('hidden');
+  $('#ovStatus').textContent = '啟動相機中…';
+  const back = () => { ov.classList.add('hidden'); $('#scan').prepend(view); };
+  return new Promise((ok, fail) => {
+    $('#ovClose').onclick = () => { stopScan(); back(); fail(new Error('')); };
+    startScan(view, state.proj.entry, () => { back(); ok(); }, (t) => ($('#ovStatus').textContent = t), {
+      accept: (i) => i === target, targetsUrl: state.proj.url(state.proj.entry.targets),
+    }).catch((e) => { back(); fail(new Error('相機無法啟動：' + (e.message || e))); });
+  });
 }
 
 // ---------- 關卡 ----------
@@ -168,9 +207,11 @@ function renderStep() {
     proj: state.proj, mural: state.mural, say, rt: state.rt,
     recKey: `${state.group}:${lv.id}:${state.stepIndex}`,
     complete: () => { next.disabled = false; next.classList.add('pulse'); },
+    scan: (target) => scanFor(target),
+    confirm: confirmBox,
   };
   next.classList.remove('pulse');
-  const body = $('#pBody'); body.innerHTML = '';
+  const body = $('#pBody'); body.innerHTML = ''; state.mural.highlight([]);
   state.rt.setStepRules(s.rules);
   (STEPS[s.type] || ((_, b) => { b.textContent = '未知的步驟類型：' + s.type; ctx.complete(); }))(s, body, ctx);
   body.scrollTop = 0;
@@ -211,9 +252,14 @@ async function renderSummary() {
   const rows = await Promise.all(p.levels.map(async (lv) => {
     const t = state.progress.levels[lv.id];
     const recs = [];
-    for (let i = 0; i < lv.steps.length; i++) if (lv.steps[i].type === 'speak' && await db.getRec(`${state.group}:${lv.id}:${i}`)) recs.push(i);
+    const photos = [];
+    for (let i = 0; i < lv.steps.length; i++) {
+      if (lv.steps[i].type === 'speak' && await db.getRec(`${state.group}:${lv.id}:${i}`)) recs.push(i);
+      if (lv.steps[i].type === 'photo') { const b = await db.getRec(`${state.group}:${lv.id}:${i}:photo`); if (b) photos.push(URL.createObjectURL(b)); }
+    }
     return `<div class="sum-item ${t ? 'done' : ''}"><div class="mini">${t ? '完成' : '未完'}</div>
       <div class="info"><b>${lv.title.zh}</b><br><small>${lv.title.en}${t ? '・' + new Date(t).toLocaleTimeString('zh-TW', { hour: '2-digit', minute: '2-digit' }) : ''}</small></div>
+      ${photos.map((u) => `<img class="sum-photo" src="${u}" alt="拍照任務">`).join('')}
       ${recs.map((i) => `<button class="btn small" data-rec="${lv.id}:${i}">▶ 錄音</button>`).join('')}</div>`;
   }));
   $('#sumList').innerHTML = rows.join('');

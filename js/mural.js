@@ -40,6 +40,7 @@ export class Mural {
   constructor(root, proj, opts = {}) {
     this.root = root; this.proj = proj; this.opts = opts;
     this.edit = !!opts.edit;
+    this.fmt = opts.fmt || ((t) => t);
     this.W = proj.canvas.width; this.H = proj.canvas.height;
     this.world = document.createElement('div');
     this.world.className = 'world' + (this.edit ? ' editing' : '');
@@ -77,14 +78,20 @@ export class Mural {
     if (o.kind === 'button') {
       const b = document.createElement('div'); b.className = 'obj-btn';
       const st = o.button || {};
-      b.textContent = st.text ?? '按鈕';
+      b.textContent = this.fmt(st.text ?? '按鈕');
       Object.assign(b.style, { background: st.bg || '#f08a24', color: st.color || '#fff', fontSize: (st.size || 40) + 'px', borderRadius: (st.radius ?? 24) + 'px' });
       o.fxEl.appendChild(b);
+    } else if (o.kind === 'hotspot') {
+      const d = document.createElement('div');
+      d.className = `obj-hot shape-${o.shape || 'ellipse'} look-${o.look || 'pulse'}`;
+      o.fxEl.appendChild(d);
     } else {
       o.canvas.className = 'obj-img';
       o.fxEl.appendChild(o.canvas);
     }
   }
+  // 按鈕文字裡有 {變數} 時，變數改變就重畫
+  refreshTexts() { for (const o of this.proj.objects) if (o.kind === 'button' && String(o.button?.text || '').includes('{')) this.renderContent(o); }
   removeObject(o) { o.el?.remove(); if (this.selected === o) this.select(null); }
   reorder() { for (const o of this.proj.objects) this.layer.appendChild(o.el); }
   place(o) { Object.assign(o.el.style, { left: o.x + 'px', top: o.y + 'px', width: o.w + 'px', height: o.h + 'px' }); if (this.selected === o) this.updateSel(); }
@@ -117,6 +124,7 @@ export class Mural {
     await o.fxEl.animate(e[1], { duration: ms || e[2], easing: 'ease-in-out' }).finished.catch(() => {});
   }
   setCostume(o, name) {
+    if (o.kind !== 'image') return;
     const c = o._costumes?.[name] || o._costumes?.default; if (!c) return;
     Object.assign(o, { canvas: c.canvas, alpha: c.alpha, nw: c.nw, nh: c.nh }); o.costume = name;
     this.renderContent(o);
@@ -137,7 +145,7 @@ export class Mural {
     if (revoke) URL.revokeObjectURL(revoke);
   }
   stopAnim(o) { o._animImg?.remove(); o._animImg = null; o.el?.classList.remove('playing'); }
-  reset(o) { this.stopAnim(o); o.x = o.home.x; o.y = o.home.y; o.visible = o.home.visible; this.place(o); this.applyVisible(o); if (o.kind !== 'button') this.setCostume(o, 'default'); }
+  reset(o) { this.stopAnim(o); o.x = o.home.x; o.y = o.home.y; o.visible = o.home.visible; this.place(o); this.applyVisible(o); if (o.kind === 'image') this.setCostume(o, 'default'); }
 
   // ---------- 視角 ----------
   view() { const r = this.root.getBoundingClientRect(); return { w: r.width - this.inset.right, h: r.height - this.inset.bottom, r }; }

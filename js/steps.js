@@ -1,12 +1,30 @@
-// 五種關卡步驟：explore / choice / wall / drag / speak
+// 關卡步驟：explore / choice / wall / drag / speak / custom / hotspot / order / fill / memory / photo / scan
 // 每個步驟把畫面畫進 body，完成時呼叫 ctx.complete()
 import { hitTest } from './project.js';
 import * as sfx from './sfx.js';
 import * as db from './db.js';
 
 const esc = (s) => String(s ?? '').replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
-const prompt = (s, icon = '') => `<p class="prompt">${icon}${esc(s.prompt)}</p>`;
-const hintBtn = (s) => s.hint ? `<button class="link hint-btn">💡 提示</button><p class="hint-text hidden">${esc(s.hint)}</p>` : '';
+// 文字裡的 {變數} 由 app 設定的格式化函式代換；data-tpl 讓變數改變時可以即時更新
+let fmt = (t) => String(t ?? '');
+export function setFormatter(f) { fmt = f; }
+export function refreshTemplates(root = document) {
+  root.querySelectorAll('[data-tpl]').forEach((el) => { el.textContent = (el.dataset.icon || '') + fmt(el.dataset.tpl); });
+}
+const tpl = (text, icon = '', cls = 'prompt', tag = 'p') => `<${tag} class="${cls}" data-tpl="${esc(text)}" data-icon="${esc(icon)}">${esc(icon + fmt(text))}</${tag}>`;
+const prompt = (s, icon = '') => tpl(s.prompt, icon);
+const hintBtn = (s) => s.hint ? `<button class="link hint-btn">💡 提示</button><p class="hint-text hidden">${esc(fmt(s.hint))}</p>` : '';
+const shuffle = (a) => { const b = [...a]; for (let i = b.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [b[i], b[j]] = [b[j], b[i]]; } return b; };
+// 物件縮圖（記憶翻牌、排序用）
+function thumb(o, size = 72) {
+  const c = document.createElement('canvas'); c.width = c.height = size; c.className = 'thumb-c';
+  const g = c.getContext('2d');
+  if (o?.kind === 'image' && o._costumes?.default) {
+    const src = o._costumes.default, k = Math.min(size / src.nw, size / src.nh);
+    g.drawImage(src.canvas, (size - src.nw * k) / 2, (size - src.nh * k) / 2, src.nw * k, src.nh * k);
+  } else { g.fillStyle = '#f08a24'; g.beginPath(); g.arc(size / 2, size / 2, size / 3, 0, 7); g.fill(); }
+  return c;
+}
 
 function wireHint(body) {
   body.querySelector('.hint-btn')?.addEventListener('click', () => body.querySelector('.hint-text').classList.remove('hidden'));
@@ -14,7 +32,7 @@ function wireHint(body) {
 function feedback(body, ok, s) {
   const f = body.querySelector('.feedback');
   if (!f) return;
-  f.textContent = ok ? (s.feedback?.right || '答對了！') : (s.feedback?.wrong || '再試一次！');
+  f.textContent = fmt(ok ? (s.feedback?.right || '答對了！') : (s.feedback?.wrong || '再試一次！'));
   f.className = 'feedback ' + (ok ? 'right' : 'wrong');
 }
 
@@ -138,16 +156,175 @@ export const STEPS = {
     ctx.onChange();
   },
 
+  // 找出熱點：在數位壁畫上點出指定的物件或熱點（點錯會提示）
+  hotspot(s, body, ctx) {
+    const targets = s.targets || [], need = s.mode === 'any' ? 1 : targets.length;
+    const found = new Set(); let miss = 0;
+    const draw = () => {
+      body.innerHTML = prompt(s, '🔍 ') + `<p class="count">找到 <b>${found.size}</b> / ${need}</p><p class="feedback"></p>` + hintBtn(s);
+      wireHint(body);
+    };
+    draw();
+    const wrong = () => {
+      miss++; sfx.buzz();
+      const f = body.querySelector('.feedback'); f.className = 'feedback wrong'; f.textContent = fmt(s.feedback?.wrong || '不是這裡，再找找看！');
+      if (s.hint && miss >= 3) body.querySelector('.hint-text')?.classList.remove('hidden');
+    };
+    ctx.onObjectTap = (o) => {
+      if (!targets.includes(o.id)) return wrong();
+      if (found.has(o.id)) return;
+      found.add(o.id); o.el.classList.add('found'); sfx.ding(); ctx.mural.effect(o, 'pulse');
+      draw();
+      if (found.size >= need) { const f = body.querySelector('.feedback'); f.className = 'feedback right'; f.textContent = fmt(s.feedback?.right || '全部找到了！'); ctx.complete(); }
+    };
+    ctx.onEmptyTap = wrong;
+    ctx.cleanup = () => targets.forEach((id) => ctx.proj.objById[id]?.el.classList.remove('found'));
+  },
+
+  // 排序：依序點選，排成正確的順序（items 的原本順序就是答案）
+  order(s, body, ctx) {
+    const items = (s.items || []).map((v, i) => ({ v, i }));
+    let pool = shuffle(items), placed = [];
+    if (pool.length > 1 && pool.every((x, k) => x.i === k)) pool.reverse();
+    const label = (x) => (s.objects ? (ctx.proj.objById[x.v]?.label?.en || ctx.proj.objById[x.v]?.label?.zh || x.v) : x.v);
+    const chip = (x, where) => {
+      const b = document.createElement('button'); b.className = 'chip order-chip';
+      if (s.objects) b.append(thumb(ctx.proj.objById[x.v], 44));
+      b.append(document.createTextNode(fmt(label(x))));
+      b.onclick = () => {
+        if (where === 'pool') { pool = pool.filter((y) => y !== x); placed.push(x); }
+        else { placed = placed.filter((y) => y !== x); pool.push(x); }
+        draw(); check();
+      };
+      return b;
+    };
+    const draw = () => {
+      body.innerHTML = prompt(s, '🔢 ') + '<div class="slots"></div><div class="chips pool"></div><p class="feedback"></p>' + hintBtn(s);
+      const slots = body.querySelector('.slots');
+      items.forEach((_, k) => {
+        const d = document.createElement('div'); d.className = 'slot'; d.dataset.n = k + 1;
+        if (placed[k]) d.append(chip(placed[k], 'slot')); slots.append(d);
+      });
+      pool.forEach((x) => body.querySelector('.pool').append(chip(x, 'pool')));
+      wireHint(body);
+    };
+    const check = () => {
+      if (placed.length < items.length) return;
+      if (placed.every((x, k) => x.i === k)) { feedback(body, true, s); sfx.ding(); body.querySelectorAll('.chip').forEach((b) => (b.disabled = true)); ctx.complete(); }
+      else {
+        sfx.buzz(); feedback(body, false, s);
+        body.querySelectorAll('.slot').forEach((d, k) => d.classList.toggle('bad', placed[k]?.i !== k));
+      }
+    };
+    draw();
+  },
+
+  // 填空：句子裡的 ___ 用字卡填入（沒給字卡就用答案加干擾選項）
+  fill(s, body, ctx) {
+    const parts = String(fmt(s.text || '')).split(/_{3,}/);
+    const answers = s.answers || [];
+    const bank = shuffle([...new Set([...(s.bank?.length ? s.bank : answers), ...(s.distractors || [])])]);
+    const filled = new Array(parts.length - 1).fill(null);
+    const draw = () => {
+      const sent = parts.map((t, k) => esc(t) + (k < filled.length
+        ? `<button class="blank ${filled[k] ? 'on' : ''}" data-k="${k}">${filled[k] ? esc(filled[k]) : '&nbsp;'}</button>` : '')).join('');
+      body.innerHTML = prompt(s, '✍️ ') + `<p class="sentence">${sent}</p><div class="chips">${bank.map((w) =>
+        `<button class="chip" ${filled.includes(w) && answers.filter((a) => a === w).length <= filled.filter((f) => f === w).length ? 'disabled' : ''}>${esc(w)}</button>`).join('')}</div><p class="feedback"></p>` + hintBtn(s);
+      wireHint(body);
+      body.querySelectorAll('.blank').forEach((b) => (b.onclick = () => { filled[b.dataset.k] = null; draw(); }));
+      body.querySelectorAll('.chip').forEach((b) => (b.onclick = () => {
+        const k = filled.indexOf(null); if (k < 0) return;
+        filled[k] = b.textContent; draw(); check();
+      }));
+    };
+    const check = () => {
+      if (filled.includes(null)) return;
+      const bad = filled.map((w, k) => String(w).toLowerCase() !== String(answers[k] ?? '').toLowerCase());
+      if (!bad.some(Boolean)) {
+        body.querySelectorAll('.chip').forEach((b) => (b.disabled = true));
+        body.querySelectorAll('.blank').forEach((b) => { b.disabled = true; b.classList.add('ok'); });
+        feedback(body, true, s); sfx.ding(); ctx.say(parts.map((t, k) => t + (filled[k] || '')).join('')); ctx.complete();
+      } else {
+        sfx.buzz();
+        setTimeout(() => { bad.forEach((b, k) => { if (b) filled[k] = null; }); draw(); feedback(body, false, s); }, 600);
+        body.querySelectorAll('.blank').forEach((b, k) => b.classList.toggle('bad', bad[k]));
+      }
+    };
+    if (!filled.length) { body.innerHTML = prompt(s) + '<p class="msg small">（這題的句子裡沒有 ___ 空格）</p>'; ctx.complete(); return; }
+    draw();
+  },
+
+  // 記憶翻牌：物件圖卡和英文字卡配成對
+  memory(s, body, ctx) {
+    const pairs = (s.pairs || []).filter((p) => p[0] && p[1]);
+    const cards = shuffle(pairs.flatMap(([id, word], k) => [{ k, kind: 'img', id }, { k, kind: 'word', word }]));
+    let open = [], done = 0, lock = false, tries = 0;
+    body.innerHTML = prompt(s, '🃏 ') + `<p class="count">翻了 <b>0</b> 次</p><div class="memory" style="--cols:${cards.length > 8 ? 4 : cards.length > 6 ? 4 : 3}"></div><p class="feedback"></p>` + hintBtn(s);
+    wireHint(body);
+    const grid = body.querySelector('.memory');
+    for (const c of cards) {
+      const b = document.createElement('button'); b.className = 'mcard'; b.dataset.k = c.k; b.dataset.kind = c.kind;
+      const face = document.createElement('div'); face.className = 'face';
+      if (c.kind === 'img') face.append(thumb(ctx.proj.objById[c.id], 64)); else face.textContent = c.word;
+      b.append(face, Object.assign(document.createElement('div'), { className: 'back', textContent: '?' }));
+      b.onclick = () => {
+        if (lock || b.classList.contains('up')) return;
+        b.classList.add('up'); open.push([c, b]);
+        if (c.kind === 'word') ctx.say(c.word);
+        if (open.length < 2) return;
+        tries++; body.querySelector('.count b').textContent = tries;
+        const [[c1, b1], [c2, b2]] = open; open = [];
+        if (c1.k === c2.k && c1.kind !== c2.kind) {
+          b1.classList.add('matched'); b2.classList.add('matched'); sfx.ding(); done++;
+          if (done === pairs.length) { feedback(body, true, s); ctx.complete(); }
+        } else { lock = true; setTimeout(() => { b1.classList.remove('up'); b2.classList.remove('up'); lock = false; }, 900); }
+      };
+      grid.append(b);
+    }
+    if (!pairs.length) ctx.complete();
+  },
+
+  // 拍照任務：到牆前拍下指定的細節，照片存在這台 iPad
+  photo(s, body, ctx) {
+    const key = ctx.recKey + ':photo';
+    body.innerHTML = `<div class="wall-badge">🧱 走到壁畫前拍照</div>` + prompt(s) +
+      `<label class="btn primary camera-btn">📷 拍照<input type="file" accept="image/*" capture="environment" hidden></label>
+       <img class="photo-preview hidden" alt="拍好的照片"><p class="msg small">照片只存在這台 iPad，老師可以在「集章」裡看到。</p>` + hintBtn(s);
+    wireHint(body);
+    const img = body.querySelector('.photo-preview'), input = body.querySelector('input');
+    const showBlob = (b) => { img.src = URL.createObjectURL(b); img.classList.remove('hidden'); body.querySelector('.camera-btn').firstChild.textContent = '📷 重拍'; };
+    db.getRec(key).then((b) => { if (b) { showBlob(b); ctx.complete(); } });
+    input.onchange = async () => {
+      const f = input.files[0]; if (!f) return;
+      const b = await shrinkPhoto(f);
+      await db.setRec(key, b); showBlob(b); sfx.ding(); ctx.complete();
+    };
+  },
+
+  // 掃描解鎖：到壁畫前掃描指定的地方，掃到才算完成
+  scan(s, body, ctx) {
+    body.innerHTML = `<div class="wall-badge">🧱 走到壁畫前掃描</div>` + prompt(s, '📷 ') +
+      `<button class="btn primary scan-btn">📷 開始掃描</button><p class="feedback"></p>` + hintBtn(s) +
+      `<button class="link small skip-scan">掃描有問題？請老師幫忙略過</button>`;
+    wireHint(body);
+    const done = () => { feedback(body, true, s); sfx.stamp(); body.querySelector('.scan-btn').disabled = true; ctx.complete(); };
+    body.querySelector('.scan-btn').onclick = async () => {
+      try { await ctx.scan(Number(s.target ?? 0)); done(); }
+      catch (e) { if (e?.message) { const f = body.querySelector('.feedback'); f.className = 'feedback wrong'; f.textContent = e.message; } }
+    };
+    body.querySelector('.skip-scan').onclick = async () => { if (await ctx.confirm('確定要略過這一步的掃描嗎？')) done(); };
+  },
+
   // 跟著唸並錄音
   speak(s, body, ctx) {
-    body.innerHTML = prompt(s, '🎙️ ') + `<p class="say big">${esc(s.text)}</p>
+    body.innerHTML = prompt(s, '🎙️ ') + `<p class="say big">${esc(fmt(s.text))}</p>
       <div class="row"><button class="btn listen">🔊 聽一次</button><button class="btn rec">● 錄音</button><button class="btn play" disabled>▶ 播放</button></div>
       <p class="msg small rec-msg">錄音只存在這台 iPad。</p>`;
     const key = ctx.recKey;
     let rec, stream, chunks = [], blob, timer;
     const recBtn = body.querySelector('.rec'), playBtn = body.querySelector('.play'), msg = body.querySelector('.rec-msg');
     db.getRec(key).then((b) => { if (b) { blob = b; playBtn.disabled = false; ctx.complete(); } });
-    body.querySelector('.listen').addEventListener('click', () => ctx.say(s.text, s.audio));
+    body.querySelector('.listen').addEventListener('click', () => ctx.say(fmt(s.text), s.audio));
     const stop = () => { clearTimeout(timer); if (rec?.state === 'recording') rec.stop(); recBtn.classList.remove('on'); recBtn.textContent = '● 錄音'; };
     ctx.cleanup = stop;
     recBtn.addEventListener('click', async () => {
@@ -171,3 +348,14 @@ export const STEPS = {
     playBtn.addEventListener('click', () => blob && new Audio(URL.createObjectURL(blob)).play());
   },
 };
+
+// 照片縮到長邊 1280 像素，避免 iPad 空間被塞滿
+async function shrinkPhoto(file, max = 1280) {
+  try {
+    const bmp = await createImageBitmap(file);
+    const k = Math.min(1, max / Math.max(bmp.width, bmp.height));
+    const c = document.createElement('canvas'); c.width = Math.round(bmp.width * k); c.height = Math.round(bmp.height * k);
+    c.getContext('2d').drawImage(bmp, 0, 0, c.width, c.height);
+    return await new Promise((ok) => c.toBlob((b) => ok(b || file), 'image/jpeg', 0.82));
+  } catch { return file; }
+}

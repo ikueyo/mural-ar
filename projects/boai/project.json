@@ -116,6 +116,51 @@
     "size": 44,
     "radius": 30
    }
+  },
+  {
+   "id": "hot_85",
+   "kind": "hotspot",
+   "label": {
+    "zh": "85 大樓",
+    "en": "85 Sky Tower"
+   },
+   "shape": "rect",
+   "look": "none",
+   "x": 1442,
+   "y": 197,
+   "w": 130,
+   "h": 300,
+   "visible": true
+  },
+  {
+   "id": "hot_music",
+   "kind": "hotspot",
+   "label": {
+    "zh": "高雄流行音樂中心",
+    "en": "Kaohsiung Music Center"
+   },
+   "shape": "ellipse",
+   "look": "none",
+   "x": 1851,
+   "y": 244,
+   "w": 300,
+   "h": 250,
+   "visible": true
+  },
+  {
+   "id": "hot_flower",
+   "kind": "hotspot",
+   "label": {
+    "zh": "木棉花",
+    "en": "red silk-cotton"
+   },
+   "shape": "ellipse",
+   "look": "pulse",
+   "x": 1420,
+   "y": 1355,
+   "w": 110,
+   "h": 110,
+   "visible": true
   }
  ],
  "landmarks": [
@@ -160,6 +205,23 @@
    "marker": [
     880,
     790
+   ]
+  },
+  {
+   "id": "city",
+   "name": {
+    "zh": "城市大探險",
+    "en": "City Adventure"
+   },
+   "objects": [
+    "hot_85",
+    "hot_music",
+    "bus"
+   ],
+   "level": "lv_city",
+   "marker": [
+    1700,
+    180
    ]
   }
  ],
@@ -327,12 +389,88 @@
      "text": "There are five monkeys."
     }
    ]
+  },
+  {
+   "id": "lv_city",
+   "landmark": "city",
+   "title": {
+    "zh": "城市大探險",
+    "en": "City Adventure"
+   },
+   "unlock": [],
+   "reward": {
+    "stamp": true,
+    "word": "city"
+   },
+   "steps": [
+    {
+     "type": "hotspot",
+     "prompt": "Find the 85 Sky Tower! 在畫裡找到 85 大樓並點它。",
+     "targets": [
+      "hot_85"
+     ],
+     "mode": "all",
+     "hint": "它是畫中最高的大樓。"
+    },
+    {
+     "type": "fill",
+     "prompt": "把句子填完整：",
+     "text": "I go by ___.",
+     "answers": [
+      "light rail"
+     ],
+     "bank": [
+      "light rail",
+      "plane",
+      "boat"
+     ]
+    },
+    {
+     "type": "order",
+     "prompt": "把一天的行程排好：先搭火車，再搭輕軌，最後搭觀光巴士。",
+     "items": [
+      "train",
+      "light rail",
+      "sightseeing bus"
+     ]
+    },
+    {
+     "type": "memory",
+     "prompt": "翻牌配對：把交通工具和英文名稱配成對。",
+     "pairs": [
+      [
+       "tram",
+       "light rail"
+      ],
+      [
+       "hsr",
+       "high speed rail"
+      ],
+      [
+       "bus",
+       "sightseeing bus"
+      ]
+     ]
+    },
+    {
+     "type": "photo",
+     "prompt": "走到壁畫前，拍下你最喜歡的高雄地標。"
+    },
+    {
+     "type": "scan",
+     "prompt": "到壁畫前掃描「高雄車站」，打開最後一道鎖！",
+     "target": 0
+    }
+   ]
   }
  ],
  "variables": [
   {
    "name": "找到的猴子",
-   "initial": 0
+   "initial": 0,
+   "show": true,
+   "icon": "🐒",
+   "label": "猴子"
   }
  ],
  "rules": [
@@ -653,6 +791,24 @@
     {
      "do": "message",
      "text": "歡迎來到高雄！一起去冒險吧！"
+    }
+   ]
+  },
+  {
+   "name": "點木棉花",
+   "when": {
+    "event": "tap",
+    "target": "hot_flower"
+   },
+   "if": [],
+   "do": [
+    {
+     "do": "message",
+     "text": "這是高雄市花：木棉花 red silk-cotton"
+    },
+    {
+     "do": "say",
+     "text": "Red silk-cotton. It is the city flower of Kaohsiung."
     }
    ]
   }

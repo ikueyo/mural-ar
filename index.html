@@ -7,7 +7,7 @@
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-title" content="行健萬里路">
 <meta name="theme-color" content="#1b2440">
-<title>行健萬里路｜壁畫互動學習</title>
+<title>行健萬里路｜Mural Quest 壁畫互動學習</title>
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="apple-touch-icon" href="icons/icon-180.png">
 <link rel="stylesheet" href="style.css">
@@ -50,6 +50,7 @@
   <div id="muralView"></div>
   <header class="top overlay">
     <strong id="playGroup" class="pill"></strong>
+    <span id="hud" class="hud"></span>
     <span id="mapHint" class="pill hint-pill"></span>
     <button class="link light pill" data-go="summary">集章 📖</button>
   </header>
@@ -64,6 +65,12 @@
     <div id="pBody" class="panel-body"></div>
     <button id="pNext" class="btn primary" disabled>下一步 →</button>
   </aside>
+
+  <div id="scanOverlay" class="scan-overlay hidden">
+    <div class="slot"></div>
+    <header class="top overlay"><button class="link light" id="ovClose">✕ 取消</button><span id="ovStatus" class="pill">啟動相機中…</span></header>
+    <div class="scan-hint"><div class="frame"></div><p>對準壁畫上指定的地方</p></div>
+  </div>
 
   <div id="stampFx" class="stamp-fx hidden"><div class="stamp"><span id="stampName"></span><b>過關 ✓</b><em id="stampWord"></em></div></div>
 </section>

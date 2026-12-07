@@ -50,9 +50,11 @@ export function isFullCanvas(img, proj) {
 export async function prepareObject(o, proj, url) {
   o.kind ??= 'image';
   o.visible ??= true;
-  if (o.kind === 'button') {
-    o.x ??= 100; o.y ??= 100; o.w ??= 260; o.h ??= 90;
+  if (o.kind === 'button' || o.kind === 'hotspot') {
+    o.x ??= 100; o.y ??= 100; o.w ??= 260; o.h ??= o.kind === 'hotspot' ? 260 : 90;
+    if (o.kind === 'hotspot') { o.shape ??= 'ellipse'; o.look ??= 'pulse'; }
     o.nw = o.w; o.nh = o.h; o.alpha = null; o.canvas = null;
+    o.home = { x: o.x, y: o.y, visible: o.visible };
     return o;
   }
   const img = await loadImage(url(o.image));
@@ -110,7 +112,11 @@ export function hitTest(proj, wx, wy, pad = 6, { includeHidden = false } = {}) {
     const o = proj.objects[i];
     if (!includeHidden && o.visible === false) continue;
     if (wx < o.x - pad || wy < o.y - pad || wx > o.x + o.w + pad || wy > o.y + o.h + pad) continue;
-    if (!o.alpha) return o;                                          // 按鈕：整個方框
+    if (o.kind === 'hotspot' && o.shape === 'ellipse') {             // 圓形熱點
+      const rx = o.w / 2 + pad, ry = o.h / 2 + pad, dx = wx - o.x - o.w / 2, dy = wy - o.y - o.h / 2;
+      if ((dx * dx) / (rx * rx) + (dy * dy) / (ry * ry) <= 1) return o; else continue;
+    }
+    if (!o.alpha) return o;                                          // 按鈕、方形熱點：整個方框
     const sx = o.nw / o.w, sy = o.nh / o.h;
     for (let dy = -pad; dy <= pad; dy += 3) for (let dx = -pad; dx <= pad; dx += 3) {
       const x = Math.round((wx - o.x + dx) * sx), y = Math.round((wy - o.y + dy) * sy);

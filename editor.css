@@ -82,3 +82,10 @@ body.editor textarea { width: 100%; resize: vertical; }
 .costume-row { display: flex; gap: 6px; align-items: center; margin: 4px 0; } .costume-row img { width: 40px; height: 40px; object-fit: contain; background: #fff2; border-radius: 4px; }
 .note { background: #2b3352; border-left: 3px solid #f08a24; padding: 6px 8px; border-radius: 6px; font-size: 12px; color: #cfcab9; margin: 8px 0; }
 body.editor .toast { bottom: 48px; }
+
+.etop .logo small { font-weight: 500; font-size: 12px; color: #9aa3c4; margin-left: 4px; }
+.vbox { background: #232a42; border-radius: 8px; padding: 6px; margin-bottom: 8px; }
+.vbox .vrow { margin-bottom: 4px; }
+.tpl-card { background: #232a42; border: 1px solid #3a4366; border-radius: 10px; padding: 10px; margin: 8px 0; cursor: pointer; }
+.tpl-card.on { border-color: #f08a24; background: #3a3150; }
+.tpl-card b { color: #fff; } .tpl-card p { margin: 4px 0 0; color: #aab; font-size: 12px; }

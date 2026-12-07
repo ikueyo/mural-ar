@@ -1,7 +1,7 @@
 {
   "name": "mural-ar",
   "private": true,
-  "description": "行健萬里路：掃描壁畫進入的互動學習網站（可離線 PWA）",
+  "description": "Mural Quest：壁畫互動學習網站與編輯器（行健萬里路）",
   "scripts": {
     "serve": "python3 -m http.server 8000",
     "targets": "python3 tools/compile_targets.py",

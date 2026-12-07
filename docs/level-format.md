@@ -1,4 +1,4 @@
-# 關卡資料格式 v1
+# Mural Quest 關卡資料格式 v1
 
 互動學習網站（`index.html`）和編輯器（`editor.html`）共用這份格式。播放器讀 `project.json` 就能跑。
 v0 的 `onTap` 仍然支援；編輯器開啟時會自動轉成 v1 的規則。
@@ -21,7 +21,7 @@ projects/boai/
 |---|---|
 | `canvas` | 背景圖與尺寸 |
 | `objects` | 壁畫上的物件與按鈕（陣列順序＝前後疊放，越後面越上層） |
-| `variables` | 變數：`{ "name": "找到的猴子", "initial": 0 }` |
+| `variables` | 變數：`{ "name": "找到的猴子", "initial": 0, "show": true, "icon": "🐒", "label": "猴子" }`（`show` 會顯示在畫面上方的計分欄） |
 | `rules` | 整面壁畫隨時有效的互動規則 |
 | `landmarks` | 地標（地圖上的「站」） |
 | `levels` | 關卡與步驟 |
@@ -43,12 +43,26 @@ projects/boai/
 - **`costumes`**：同一個物件的其他樣子，用動作「換造型」切換。
 - **`anim`**：去背動畫。按下去之後從第一格播放，`duration` 毫秒後換回靜止圖；`loop: true` 則一直循環。
 
+熱點物件（不需要圖片，直接在壁畫上畫一塊可點的區域）：
+
+```json
+{ "id": "hot_85", "kind": "hotspot", "x": 1442, "y": 197, "w": 130, "h": 300,
+  "shape": "rect", "look": "none", "label": { "zh": "85 大樓", "en": "85 Sky Tower" } }
+```
+
+`shape`：`ellipse` 圓形、`rect` 方形；`look`：`none` 隱形、`pulse` 閃爍的點、`outline` 虛線外框。
+
 按鈕物件：
 
 ```json
 { "id": "btn_mikan", "kind": "button", "x": 150, "y": 1080, "w": 330, "h": 110,
   "button": { "text": "🔊 聽站長說", "bg": "#1b2440", "color": "#ffffff", "size": 44, "radius": 30 } }
 ```
+
+## 文字裡插入變數
+
+訊息、說英文、題目、按鈕文字、填空句子裡寫 `{變數名稱}`，就會顯示目前的數值，變數改變時畫面會即時更新。
+例如：`"已經找到 {找到的猴子} 隻猴子！"`。
 
 ## 互動規則 rules
 
@@ -130,6 +144,24 @@ projects/boai/
 | `wall` | 走到真實壁畫前觀察，回來作答（`input`：`number`、`choice`、`text`） | 符合 `answer`；`answer` 是 null 時任何答案都算對 |
 | `drag` | 把英文單字拖到壁畫裡對應的物件上 | `pairs` 全部配對正確 |
 | `speak` | 跟著唸並錄音 | 錄完音 |
+| `hotspot` | 在數位壁畫上找出 `targets` 列出的物件或熱點（點錯會提示，錯 3 次顯示 `hint`） | `mode: "all"` 全部找到；`"any"` 找到一個 |
+| `order` | 把 `items` 排成正確順序（`items` 的原本順序就是答案，學生看到的是打亂的） | 順序全對 |
+| `fill` | 用字卡填完 `text` 裡的 `___` 空格（`answers` 照空格順序；`bank` 是字卡，空白就用答案） | 全部填對 |
+| `memory` | 記憶翻牌：`pairs` 每一對是 `[物件代號, 英文字卡]` | 全部配對 |
+| `photo` | 走到牆前用 iPad 拍照（照片存在那台 iPad，集章頁看得到） | 拍好照片 |
+| `scan` | 走到牆前掃描第 `target` 張辨識圖（從 0 開始） | 掃到指定的圖 |
 | `custom` | 由這一步的 `rules` 決定互動 | `done` 條件全部成立，或執行動作 `completeStep` |
 
 每一步都可以加上 `hint`（提示）和 `feedback`（答對、答錯時說的話）。`custom` 步驟還可以用 `highlight` 讓指定的物件發光提示。
+
+## 關卡包（.zip）
+
+編輯器的「⬇ 關卡包」會把一關打包，給其他專案匯入：
+
+```
+levelpack.json   ← { format: "mural-levelpack/1", canvas, level, landmark, objects, rules, variables }
+objects/…        ← 用到的物件圖
+anims/…          ← 用到的去背動畫
+```
+
+匯入時，代號和現有專案重複的物件會自動改名，關卡裡的參照也會一起改。

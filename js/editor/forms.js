@@ -3,7 +3,7 @@ import { h, field, row, sel, txt, area, num, chk, btn, multi } from './ui.js';
 import { EVENTS, OPS, COND_KINDS, ACTIONS, SOUNDS } from '../runtime.js';
 import { EFFECTS, IDLE_NAMES } from '../mural.js';
 
-const objName = (o) => `${o.label?.zh || o.id}${o.kind === 'button' ? '（按鈕）' : ''}`;
+const objName = (o) => `${o.label?.zh || o.id}${o.kind === 'button' ? '（按鈕）' : o.kind === 'hotspot' ? '（熱點）' : ''}`;
 const objOpts = (E, filter = () => true) => E.proj.objects.filter(filter).map((o) => [o.id, objName(o)]);
 const varOpts = (E) => (E.proj.variables || []).map((v) => [v.name, v.name]);
 const levelOpts = (E) => E.proj.levels.map((l) => [l.id, l.title?.zh || l.id]);
@@ -59,9 +59,9 @@ function actionFields(E, a, onChange, redraw) {
     case 'stopAnim': return [target((x) => x.anim?.image)];
     case 'costume': return [target((x) => x.costumes?.length), sel([['default', '原本的樣子'], ...(o?.costumes || []).map((c) => [c.name, c.name])], a.name || 'default', set('name'))];
     case 'reset': return [target()];
-    case 'say': return [txt(a.text, set('text'), { placeholder: 'English sentence', class: 'w-m' }), txt(a.audio, set('audio'), { placeholder: '錄音檔（選填）audio/xx.mp3', class: 'w-m' })];
+    case 'say': return [txt(a.text, set('text'), { placeholder: 'English sentence（可用 {變數}）', class: 'w-m' }), txt(a.audio, set('audio'), { placeholder: '錄音檔（選填）audio/xx.mp3', class: 'w-m' })];
     case 'sound': return [sel(Object.entries(SOUNDS), a.name || 'ding', set('name'))];
-    case 'message': return [txt(a.text, set('text'), { placeholder: '要顯示的文字', class: 'w-m' })];
+    case 'message': return [txt(a.text, set('text'), { placeholder: '要顯示的文字（可用 {變數} 插入數值）', class: 'w-m' })];
     case 'setVar': return [sel([['', '（選變數）'], ...varOpts(E)], a.var, set('var')), '＝', txt(a.value, set('value'), { class: 'w-s' })];
     case 'addVar': return [sel([['', '（選變數）'], ...varOpts(E)], a.var, set('var')), '加', num(a.value, set('value'), { class: 'w-s', placeholder: '1 或 -1' })];
     case 'wait': return [...ms('秒', 1)];
@@ -117,13 +117,19 @@ export function ruleSummary(E, r) {
 }
 
 // ---------- 步驟 ----------
-export const STEP_TYPES = { explore: '點點看', choice: '單選題', wall: '到牆前觀察', drag: '拖拉配對', speak: '朗讀錄音', custom: '自訂（規則＋判斷式）' };
+export const STEP_TYPES = {
+  explore: '點點看', choice: '單選題', wall: '到牆前觀察', drag: '拖拉配對', speak: '朗讀錄音',
+  hotspot: '找出熱點', order: '排序', fill: '填空', memory: '記憶翻牌', photo: '拍照任務', scan: '掃描解鎖',
+  custom: '自訂（規則＋判斷式）',
+};
+const lines = (arr) => (arr || []).join('\n');
+const unlines = (v) => v.split('\n').map((x) => x.trim()).filter(Boolean);
 export function stepEditor(E, s, onChange) {
   const set = (k) => (v) => { s[k] = v; onChange(); };
   const box = h('div', { class: 'step-ed' });
   const draw = () => {
     box.innerHTML = '';
-    box.append(field('題目／說明', area(s.prompt, set('prompt'))));
+    box.append(field('題目／說明（可用 {變數名稱} 插入數值）', area(s.prompt, set('prompt'))));
     if (s.type === 'explore') box.append(field('要點過的物件', multi(objOpts(E), s.require, set('require'))));
     if (s.type === 'choice' || (s.type === 'wall' && s.input === 'choice')) {
       box.append(field('選項（每行一個）', area((s.options || []).join('\n'), (v) => { s.options = v.split('\n').map((x) => x.trim()).filter(Boolean); onChange(); }, { rows: 3, onblur: draw })),
@@ -144,6 +150,35 @@ export function stepEditor(E, s, onChange) {
       box.append(field('把單字拖到物件上', list));
     }
     if (s.type === 'speak') box.append(field('要唸的句子', txt(s.text, set('text'))), field('示範錄音檔（選填）', txt(s.audio, set('audio'), { placeholder: 'audio/xx.mp3' })));
+    if (s.type === 'hotspot') {
+      box.append(field('要找到的物件或熱點', multi(objOpts(E), s.targets, set('targets'))),
+        field('完成條件', sel([['all', '全部都找到'], ['any', '找到其中一個']], s.mode || 'all', set('mode'))),
+        row(field('全部找到時說', txt(s.feedback?.right, (v) => { s.feedback = { ...s.feedback, right: v }; onChange(); })),
+          field('點錯時說', txt(s.feedback?.wrong, (v) => { s.feedback = { ...s.feedback, wrong: v }; onChange(); }))),
+        h('p', { class: 'muted' }, '點錯 3 次以上會自動顯示提示。要找的地方不想被看出來，可以在物件分頁新增「隱形熱點」。'));
+    }
+    if (s.type === 'order') {
+      box.append(field('項目（照正確順序，每行一個；學生看到的是打亂的）', area(lines(s.items), (v) => { s.items = unlines(v); onChange(); }, { rows: 4 })));
+    }
+    if (s.type === 'fill') {
+      box.append(field('句子（用 ___ 三個底線表示空格）', txt(s.text, set('text'), { placeholder: 'I go by ___.' })),
+        field('正確答案（照空格順序，每行一個）', area(lines(s.answers), (v) => { s.answers = unlines(v); onChange(); })),
+        field('字卡（每行一個；空白＝用答案當字卡）', area(lines(s.bank), (v) => { s.bank = unlines(v); onChange(); }, { rows: 3 })));
+    }
+    if (s.type === 'memory') {
+      s.pairs ??= [];
+      const list = h('div', { class: 'pairs' });
+      s.pairs.forEach((p, i) => list.append(row(sel([['', '（物件圖卡）'], ...objOpts(E, (o) => o.kind === 'image')], p[0], (v) => { p[0] = v; onChange(); }), '↔', txt(p[1], (v) => { p[1] = v; onChange(); }, { placeholder: '英文字卡' }),
+        btn('✕', () => { s.pairs.splice(i, 1); onChange(); draw(); }, 'icon'))));
+      list.append(btn('＋ 一對牌', () => { s.pairs.push(['', '']); onChange(); draw(); }, 'add'));
+      box.append(field('牌組（每對＝一張物件圖卡＋一張英文字卡）', list));
+    }
+    if (s.type === 'photo') box.append(h('p', { class: 'muted' }, '學生按「拍照」會打開 iPad 相機，照片只存在那台 iPad，老師在「集章」裡可以看到。'));
+    if (s.type === 'scan') {
+      const n = E.proj.entry?.targetCount || 1;
+      box.append(field('要掃描的辨識圖', sel(Array.from({ length: n }, (_, i) => [String(i), `第 ${i + 1} 張（scan 資料夾裡第 ${i + 1} 張圖）`]), String(s.target ?? 0), (v) => { s.target = Number(v); onChange(); })),
+        h('p', { class: 'muted' }, '辨識圖放在 scan 資料夾，用 npm run targets 編譯成 targets.mind；張數在「專案設定」裡設定。學生端也有「請老師幫忙略過」的備用按鈕。'));
+    }
     if (s.type === 'custom') {
       s.rules ??= []; s.done ??= [];
       box.append(field('要發光提示的物件', multi(objOpts(E), s.highlight, set('highlight'))));

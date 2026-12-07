@@ -147,3 +147,46 @@ h1 { margin: 6px 0 4px; font-size: 40px; letter-spacing: .08em; }
 
 /* 編輯器的測試模式（iframe） */
 body.preview .top.overlay .pill[data-go] { display: none; }
+
+/* ---------- 熱點 ---------- */
+.obj-hot { position: absolute; inset: 0; }
+.obj-hot.shape-ellipse { border-radius: 50%; }
+.obj-hot.shape-rect { border-radius: 10px; }
+.obj-hot.look-outline { border: 6px dashed #fff; box-shadow: 0 0 0 4px #0005; }
+.obj-hot.look-pulse::after { content: ""; position: absolute; left: 50%; top: 50%; width: 38%; height: 38%; min-width: 24px; min-height: 24px; transform: translate(-50%, -50%);
+  border-radius: 50%; background: #ffd54acc; box-shadow: 0 0 0 0 #ffd54a; animation: hotPulse 1.6s infinite; }
+@keyframes hotPulse { 70% { box-shadow: 0 0 0 40px #ffd54a00; } 100% { box-shadow: 0 0 0 0 #ffd54a00; } }
+.obj.found .obj-hot, .obj.found .obj-img { outline: 8px solid #3fa34d; outline-offset: 4px; border-radius: 12px; }
+.world.editing .obj-hot { background: #f08a2433; border: 3px dashed #f08a24; }
+
+/* ---------- 計分欄 ---------- */
+.hud { display: flex; gap: 6px; pointer-events: none; }
+.hud-item b { color: #ffd54a; font-size: 18px; margin-left: 2px; }
+
+/* ---------- 新步驟 ---------- */
+.count { font-size: 18px; margin: 4px 0; } .count b { color: var(--orange); font-size: 24px; }
+.slots { display: flex; flex-direction: column; gap: 6px; margin-bottom: 10px; }
+.slot { min-height: 52px; border: 2px dashed #d8c9a3; border-radius: 14px; display: flex; align-items: center; padding: 4px 8px 4px 34px; position: relative; }
+.slot::before { content: attr(data-n); position: absolute; left: 10px; font-weight: 900; color: #b6a57d; }
+.slot.bad { border-color: var(--red); background: #fde8e4; }
+.order-chip { display: inline-flex; align-items: center; gap: 6px; }
+.thumb-c { width: 44px; height: 44px; }
+.sentence { font-size: 22px; font-weight: 700; line-height: 2.1; color: var(--navy); }
+.blank { min-width: 90px; border: 0; border-bottom: 3px solid var(--orange); background: #fff7e6; border-radius: 6px; font-size: 20px; font-weight: 800; color: var(--navy); padding: 2px 8px; margin: 0 4px; }
+.blank.bad { border-color: var(--red); background: #fde8e4; } .blank.ok { border-color: var(--green); color: var(--green); }
+.chip:disabled { opacity: .35; }
+.memory { display: grid; grid-template-columns: repeat(var(--cols, 4), 1fr); gap: 8px; }
+.mcard { position: relative; aspect-ratio: 1; border: 0; background: none; padding: 0; perspective: 600px; }
+.mcard .face, .mcard .back { position: absolute; inset: 0; border-radius: 12px; display: flex; align-items: center; justify-content: center; backface-visibility: hidden; transition: transform .35s; font-weight: 800; font-size: 15px; text-align: center; padding: 4px; }
+.mcard .back { background: var(--orange); color: #fff; font-size: 30px; }
+.mcard .face { background: #fff; border: 3px solid var(--line); transform: rotateY(180deg); color: var(--navy); }
+.mcard .face canvas { width: 90%; height: 90%; }
+.mcard.up .face { transform: rotateY(0); } .mcard.up .back { transform: rotateY(-180deg); }
+.mcard.matched .face { border-color: var(--green); background: #e8f6ea; }
+.camera-btn { text-align: center; cursor: pointer; }
+.photo-preview { width: 100%; border-radius: 12px; margin: 8px 0; }
+.sum-photo { width: 72px; height: 72px; object-fit: cover; border-radius: 10px; }
+.scan-overlay { position: absolute; inset: 0; z-index: 60; background: #000; }
+.scan-overlay .slot { position: absolute; inset: 0; border: 0; padding: 0; }
+.scan-overlay .slot::before { display: none; }
+.scan-overlay #scanView { position: absolute; inset: 0; }

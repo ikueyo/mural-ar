@@ -64,9 +64,13 @@ export const STEPS = {
 
   // 單選題
   choice(s, body, ctx) {
-    body.innerHTML = prompt(s, '✏️ ') + `<div class="options">${s.options.map((o) =>
+    // 聽力題：listen = { sound: 'bell' } 播音效，或 { text: 'It is fast.' } 唸英文；一開始自動播一次
+    const listen = s.listen && (s.listen.sound || s.listen.text) ? s.listen : null;
+    const play = () => (listen.sound ? sfx[listen.sound]?.() : ctx.say(fmt(listen.text), listen.audio));
+    body.innerHTML = prompt(s, listen ? '👂 ' : '✏️ ') + (listen ? '<button class="btn listen-btn">🔊 再聽一次</button>' : '') + `<div class="options">${s.options.map((o) =>
       `<button class="btn opt">${esc(o)}</button>`).join('')}</div><p class="feedback"></p>` + hintBtn(s);
     wireHint(body);
+    if (listen) { body.querySelector('.listen-btn').addEventListener('click', play); setTimeout(play, 500); }
     body.querySelectorAll('.opt').forEach((b) => b.addEventListener('click', () => {
       const ok = b.textContent === String(s.answer);
       feedback(body, ok, s);

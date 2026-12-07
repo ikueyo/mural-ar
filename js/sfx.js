@@ -55,6 +55,19 @@ export function roar() {
   o.connect(og).connect(c.destination); o.start(); o.stop(c.currentTime + 1.4);
 }
 
+// 汽車喇叭「叭叭」
+export function honk() { [0, 0.32].forEach((t) => { tone(392, t, 0.22, 'square', 0.12); tone(494, t, 0.22, 'square', 0.1); }); }
+
+// 高鐵呼嘯而過：濾波雜訊由弱變強再變弱
+export function whoosh() {
+  const c = unlockAudio(), len = c.sampleRate * 1.6, buf = c.createBuffer(1, len, c.sampleRate), d = buf.getChannelData(0);
+  for (let i = 0; i < len; i++) d[i] = Math.random() * 2 - 1;
+  const n = c.createBufferSource(); n.buffer = buf;
+  const bp = c.createBiquadFilter(); bp.type = 'bandpass'; bp.Q.value = 0.8;
+  bp.frequency.setValueAtTime(400, c.currentTime); bp.frequency.exponentialRampToValueAtTime(2200, c.currentTime + 0.8); bp.frequency.exponentialRampToValueAtTime(500, c.currentTime + 1.6);
+  const g = c.createGain(); g.gain.setValueAtTime(0.001, c.currentTime); g.gain.exponentialRampToValueAtTime(0.6, c.currentTime + 0.75); g.gain.exponentialRampToValueAtTime(0.001, c.currentTime + 1.6);
+  n.connect(bp).connect(g).connect(c.destination); n.start();
+}
 export function ding() { tone(880, 0, 0.25, 'sine', 0.3); tone(1320, 0.12, 0.5, 'sine', 0.3); }
 export function buzz() { tone(160, 0, 0.3, 'square', 0.12); }
 export function stamp() { tone(120, 0, 0.15, 'square', 0.25); [523, 659, 784, 1047].forEach((f, i) => tone(f, 0.15 + i * 0.09, 0.4, 'triangle', 0.2)); }

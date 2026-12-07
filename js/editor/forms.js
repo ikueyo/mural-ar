@@ -144,6 +144,13 @@ export function stepEditor(E, s, onChange) {
       box.append(field('選項（每行一個）', area((s.options || []).join('\n'), (v) => { s.options = v.split('\n').map((x) => x.trim()).filter(Boolean); onChange(); }, { rows: 3, onblur: draw })),
         field('正確答案', sel([['', '（選一個）'], ...(s.options || []).map((o) => [o, o])], s.answer, set('answer'))));
     }
+    if (s.type === 'choice') {
+      const L = s.listen || {};
+      const setL = (k) => (v) => { s.listen = { ...s.listen, [k]: v || undefined }; if (!s.listen.sound && !s.listen.text) delete s.listen; onChange(); };
+      box.append(field('聽力題（選填）：先播聲音或唸一句英文，再作答', row(
+        sel([['', '（不播音效）'], ...Object.entries(SOUNDS)], L.sound, setL('sound')),
+        txt(L.text, setL('text'), { placeholder: '或唸這句英文', class: 'w-m' }))));
+    }
     if (s.type === 'wall') {
       box.prepend(field('回答方式', sel([['number', '輸入數字'], ['choice', '選項'], ['text', '輸入文字']], s.input || 'number', (v) => { s.input = v; onChange(); draw(); })));
       if (s.input !== 'choice') box.append(field('正確答案（空白＝任何答案都算對）', txt(s.answer ?? '', (v) => { s.answer = v === '' ? null : (s.input === 'number' ? Number(v) : v); onChange(); })));

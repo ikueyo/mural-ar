@@ -155,10 +155,10 @@
    },
    "shape": "rect",
    "look": "none",
-   "x": 1442,
-   "y": 197,
-   "w": 130,
-   "h": 300,
+   "x": 1505,
+   "y": 190,
+   "w": 125,
+   "h": 310,
    "visible": true
   },
   {
@@ -170,9 +170,9 @@
    },
    "shape": "ellipse",
    "look": "none",
-   "x": 1851,
-   "y": 244,
-   "w": 300,
+   "x": 1860,
+   "y": 245,
+   "w": 320,
    "h": 250,
    "visible": true
   },
@@ -190,9 +190,128 @@
    "w": 110,
    "h": 110,
    "visible": true
+  },
+  {
+   "id": "hot_station",
+   "kind": "hotspot",
+   "label": {
+    "zh": "高雄車站",
+    "en": "Kaohsiung Station"
+   },
+   "shape": "rect",
+   "look": "none",
+   "x": 670,
+   "y": 565,
+   "w": 520,
+   "h": 165,
+   "visible": true
+  },
+  {
+   "id": "hot_bridge",
+   "kind": "hotspot",
+   "label": {
+    "zh": "大港橋",
+    "en": "Great Harbor Bridge"
+   },
+   "shape": "rect",
+   "look": "none",
+   "x": 2190,
+   "y": 310,
+   "w": 210,
+   "h": 290,
+   "visible": true
+  },
+  {
+   "id": "hot_pier2",
+   "kind": "hotspot",
+   "label": {
+    "zh": "駁二藝術特區",
+    "en": "The Pier-2 Art Center"
+   },
+   "shape": "rect",
+   "look": "none",
+   "x": 1850,
+   "y": 630,
+   "w": 400,
+   "h": 200,
+   "visible": true
+  },
+  {
+   "id": "hot_museum",
+   "kind": "hotspot",
+   "label": {
+    "zh": "高雄市立美術館",
+    "en": "Kaohsiung Museum of Fine Arts"
+   },
+   "shape": "rect",
+   "look": "none",
+   "x": 1720,
+   "y": 790,
+   "w": 320,
+   "h": 170,
+   "visible": true
+  },
+  {
+   "id": "hot_love",
+   "kind": "hotspot",
+   "label": {
+    "zh": "愛河之心",
+    "en": "Heart of Love River"
+   },
+   "shape": "rect",
+   "look": "none",
+   "x": 2020,
+   "y": 850,
+   "w": 380,
+   "h": 105,
+   "visible": true
+  },
+  {
+   "id": "hot_bear",
+   "kind": "hotspot",
+   "label": {
+    "zh": "高雄熊",
+    "en": "Kaohsiung Bear"
+   },
+   "shape": "ellipse",
+   "look": "none",
+   "x": 1880,
+   "y": 1170,
+   "w": 500,
+   "h": 380,
+   "visible": true
   }
  ],
  "landmarks": [
+  {
+   "id": "station",
+   "name": {
+    "zh": "貓站長的車站",
+    "en": "Mikan's Station"
+   },
+   "objects": [
+    "mikan",
+    "hot_station"
+   ],
+   "level": "lv_g3_mrt",
+   "marker": [
+    930,
+    600
+   ]
+  },
+  {
+   "id": "rail",
+   "name": {
+    "zh": "交通工具大集合",
+    "en": "Go! Go! Go!"
+   },
+   "objects": [
+    "tram",
+    "hsr",
+    "bus"
+   ],
+   "level": "lv_rail"
+  },
   {
    "id": "pagoda",
    "name": {
@@ -208,23 +327,10 @@
    "level": "lv_pagoda"
   },
   {
-   "id": "rail",
-   "name": {
-    "zh": "輕軌與高鐵",
-    "en": "Light Rail and High Speed Rail"
-   },
-   "objects": [
-    "tram",
-    "hsr",
-    "bus"
-   ],
-   "level": "lv_rail"
-  },
-  {
    "id": "monkeys",
    "name": {
-    "zh": "躲貓貓的獼猴",
-    "en": "Hide-and-Seek Monkeys"
+    "zh": "去動物園找獼猴",
+    "en": "Go to the Zoo"
    },
    "objects": [
     "monkey_1",
@@ -239,28 +345,221 @@
   {
    "id": "city",
    "name": {
-    "zh": "城市大探險",
-    "en": "City Adventure"
+    "zh": "高雄地標",
+    "en": "Locations"
    },
    "objects": [
     "hot_85",
-    "hot_music",
-    "bus"
+    "hot_music"
    ],
    "level": "lv_city",
    "marker": [
     1700,
     180
    ]
+  },
+  {
+   "id": "harbor",
+   "name": {
+    "zh": "港邊散步",
+    "en": "Harbor Walk"
+   },
+   "objects": [
+    "hot_bridge",
+    "hot_pier2",
+    "hot_museum",
+    "hot_love"
+   ],
+   "level": "lv_harbor",
+   "marker": [
+    2110,
+    640
+   ]
   }
  ],
  "levels": [
   {
+   "id": "lv_g3_mrt",
+   "landmark": "station",
+   "title": {
+    "zh": "站長的搭車禮儀",
+    "en": "Take the MRT"
+   },
+   "unlock": [],
+   "reward": {
+    "stamp": true,
+    "word": "MRT"
+   },
+   "steps": [
+    {
+     "type": "explore",
+     "prompt": "點點看貓站長和高雄車站，聽他們說什麼。",
+     "require": [
+      "mikan",
+      "hot_station"
+     ],
+     "rules": [
+      {
+       "name": "點貓站長",
+       "when": {
+        "event": "tap",
+        "target": "mikan"
+       },
+       "if": [],
+       "do": [
+        {
+         "do": "guideSay",
+         "text": "Hi! I'm Station Master Mikan. I work at an MRT station.",
+         "zh": "我是貓站長，我在捷運站上班喔！",
+         "motion": "wave"
+        }
+       ]
+      }
+     ]
+    },
+    {
+     "type": "choice",
+     "prompt": "The MRT is coming. What should we do?\n捷運快進站了，我們應該怎麼做？",
+     "options": [
+      "Wait in line.",
+      "Run!",
+      "Push!"
+     ],
+     "answer": "Wait in line.",
+     "hint": "排隊等車最安全。",
+     "feedback": {
+      "right": "Good job! 排隊等車。",
+      "wrong": "這樣很危險喔！再想想。"
+     }
+    },
+    {
+     "type": "order",
+     "prompt": "搭捷運的順序排一排：",
+     "items": [
+      "Wait in line.",
+      "Let people get off.",
+      "Get on the MRT.",
+      "Hold the handrail."
+     ],
+     "hint": "先讓車上的人下車，我們再上車。"
+    },
+    {
+     "type": "choice",
+     "prompt": "A baby is crying on the bus. What can we do?\n公車上有小寶寶在哭，我們可以怎麼做？",
+     "options": [
+      "Be quiet and kind.",
+      "Shout at the baby.",
+      "Laugh at the baby."
+     ],
+     "answer": "Be quiet and kind.",
+     "feedback": {
+      "right": "Yes! 安靜、友善最好。",
+      "wrong": "小寶寶會更難過喔！"
+     }
+    },
+    {
+     "type": "speak",
+     "prompt": "朗讀員請唸，組員跟著唸一次：",
+     "text": "Wait in line. Let people get off first."
+    }
+   ]
+  },
+  {
+   "id": "lv_rail",
+   "landmark": "rail",
+   "title": {
+    "zh": "交通工具大集合",
+    "en": "Go! Go! Go!"
+   },
+   "unlock": [],
+   "reward": {
+    "stamp": true,
+    "word": "by bus"
+   },
+   "steps": [
+    {
+     "type": "explore",
+     "prompt": "點點看三種交通工具，聽它們的聲音和英文。",
+     "require": [
+      "tram",
+      "hsr",
+      "bus"
+     ]
+    },
+    {
+     "type": "choice",
+     "prompt": "Listen! Which one is it?\n聽聲音猜一猜，是哪一種交通工具？",
+     "listen": {
+      "sound": "bell"
+     },
+     "options": [
+      "light rail",
+      "bus",
+      "High Speed Rail"
+     ],
+     "answer": "light rail",
+     "hint": "鈴鈴～在路上跑的電車。"
+    },
+    {
+     "type": "choice",
+     "prompt": "Listen again! Which one is it?\n再聽一次，這是哪一種？",
+     "listen": {
+      "sound": "honk"
+     },
+     "options": [
+      "light rail",
+      "bus",
+      "High Speed Rail"
+     ],
+     "answer": "bus",
+     "hint": "叭叭～是喇叭聲。"
+    },
+    {
+     "type": "drag",
+     "prompt": "How can we get there? 把 by ___ 拖到對應的交通工具上。",
+     "pairs": [
+      [
+       "tram",
+       "by light rail"
+      ],
+      [
+       "hsr",
+       "by High Speed Rail"
+      ],
+      [
+       "bus",
+       "by bus"
+      ]
+     ]
+    },
+    {
+     "type": "fill",
+     "prompt": "把句子填完整：",
+     "text": "I go to school ___ foot. My dad goes to work ___ bus.",
+     "answers": [
+      "on",
+      "by"
+     ],
+     "bank": [
+      "on",
+      "by",
+      "in"
+     ],
+     "hint": "走路是 on foot，搭車是 by ___。"
+    },
+    {
+     "type": "speak",
+     "prompt": "朗讀員請唸，組員跟著唸一次：",
+     "text": "How can we get to the zoo? We can get there by bus."
+    }
+   ]
+  },
+  {
    "id": "lv_pagoda",
    "landmark": "pagoda",
    "title": {
-    "zh": "龍虎塔的吼聲",
-    "en": "Roar at the Pagodas"
+    "zh": "龍虎塔",
+    "en": "Dragon in, Tiger out"
    },
    "unlock": [],
    "reward": {
@@ -270,7 +569,7 @@
    "steps": [
     {
      "type": "explore",
-     "prompt": "點點看龍和老虎，聽牠們說什麼。",
+     "prompt": "What do you see? 點點看龍和老虎，聽牠們說什麼。",
      "require": [
       "dragon",
       "tiger"
@@ -291,75 +590,27 @@
      }
     },
     {
+     "type": "order",
+     "prompt": "參觀龍虎塔要「入龍喉、出虎口」。把順序排好：",
+     "items": [
+      "Look at the dragon.",
+      "Go into the dragon.",
+      "Come out of the tiger."
+     ],
+     "hint": "從龍的嘴巴進去，從老虎的嘴巴出來。"
+    },
+    {
      "type": "wall",
-     "prompt": "走到壁畫前：龍虎塔一共有幾層屋簷？（只數其中一座塔）",
+     "prompt": "走到壁畫前：畫裡的龍虎塔一共有幾層屋簷？（只數其中一座塔）",
      "input": "number",
      "answer": null,
-     "hint": "從塔頂往下數。",
+     "hint": "真的龍虎塔有七層，畫裡的呢？從塔頂往下數。",
      "note": "answer 要等實拍電子檔確認後再填"
     },
     {
      "type": "speak",
-     "prompt": "朗讀員請唸：",
-     "text": "Look! A dragon and a tiger."
-    }
-   ]
-  },
-  {
-   "id": "lv_rail",
-   "landmark": "rail",
-   "title": {
-    "zh": "搭車去旅行",
-    "en": "Let's Take a Ride"
-   },
-   "unlock": [],
-   "reward": {
-    "stamp": true,
-    "word": "light rail"
-   },
-   "steps": [
-    {
-     "type": "explore",
-     "prompt": "點點看三種交通工具。",
-     "require": [
-      "tram",
-      "hsr",
-      "bus"
-     ]
-    },
-    {
-     "type": "drag",
-     "prompt": "把交通工具拖到正確的英文名稱上。",
-     "pairs": [
-      [
-       "tram",
-       "light rail"
-      ],
-      [
-       "hsr",
-       "high speed rail"
-      ],
-      [
-       "bus",
-       "sightseeing bus"
-      ]
-     ]
-    },
-    {
-     "type": "wall",
-     "prompt": "走到壁畫前：觀光巴士是什麼顏色？",
-     "input": "choice",
-     "options": [
-      "red",
-      "green",
-      "blue"
-     ],
-     "answer": "red"
-    },
-    {
-     "type": "speak",
-     "prompt": "朗讀員請唸：",
-     "text": "I go by light rail."
+     "prompt": "朗讀員請唸，組員跟著唸一次：",
+     "text": "What do you see? I see a dragon and a tiger."
     }
    ]
   },
@@ -367,16 +618,15 @@
    "id": "lv_monkeys",
    "landmark": "monkeys",
    "title": {
-    "zh": "找找台灣獼猴",
-    "en": "Find the Monkeys"
+    "zh": "去動物園找獼猴",
+    "en": "Go to the Zoo"
    },
    "unlock": [
-    "lv_pagoda",
     "lv_rail"
    ],
    "reward": {
     "stamp": true,
-    "word": "Kaohsiung"
+    "word": "zoo"
    },
    "steps": [
     {
@@ -404,7 +654,7 @@
     },
     {
      "type": "choice",
-     "prompt": "How many monkeys? There are ____ monkeys.",
+     "prompt": "How many monkeys? I see ____ monkeys.",
      "options": [
       "three",
       "five",
@@ -413,9 +663,19 @@
      "answer": "five"
     },
     {
+     "type": "choice",
+     "prompt": "How can we get to Shoushan Zoo?\nWe can get there ____ bus.",
+     "options": [
+      "by",
+      "on",
+      "at"
+     ],
+     "answer": "by"
+    },
+    {
      "type": "speak",
-     "prompt": "朗讀員請唸：",
-     "text": "There are five monkeys."
+     "prompt": "朗讀員請唸，組員跟著唸一次：",
+     "text": "How can we get to Shoushan Zoo? We can get there by bus."
     }
    ]
   },
@@ -423,62 +683,47 @@
    "id": "lv_city",
    "landmark": "city",
    "title": {
-    "zh": "城市大探險",
-    "en": "City Adventure"
+    "zh": "高雄地標",
+    "en": "Locations"
    },
-   "unlock": [],
+   "unlock": [
+    "lv_g3_mrt",
+    "lv_rail"
+   ],
    "reward": {
     "stamp": true,
-    "word": "city"
+    "word": "tall"
    },
    "steps": [
     {
      "type": "hotspot",
-     "prompt": "Find the 85 Sky Tower! 在畫裡找到 85 大樓並點它。",
+     "prompt": "It's the tallest building. 在畫裡找到最高的大樓並點它。",
      "targets": [
       "hot_85"
      ],
      "mode": "all",
-     "hint": "它是畫中最高的大樓。"
+     "hint": "它在河的對岸，比旁邊的大樓都高。"
+    },
+    {
+     "type": "hotspot",
+     "prompt": "Where can we listen to music? 找到「流行音樂中心」並點它。",
+     "targets": [
+      "hot_music"
+     ],
+     "mode": "all",
+     "hint": "一格一格像蜂巢的建築。"
     },
     {
      "type": "fill",
      "prompt": "把句子填完整：",
-     "text": "I go by ___.",
+     "text": "The 85 Sky Tower is very ___.",
      "answers": [
-      "light rail"
+      "tall"
      ],
      "bank": [
-      "light rail",
-      "plane",
-      "boat"
-     ]
-    },
-    {
-     "type": "order",
-     "prompt": "把一天的行程排好：先搭火車，再搭輕軌，最後搭觀光巴士。",
-     "items": [
-      "train",
-      "light rail",
-      "sightseeing bus"
-     ]
-    },
-    {
-     "type": "memory",
-     "prompt": "翻牌配對：把交通工具和英文名稱配成對。",
-     "pairs": [
-      [
-       "tram",
-       "light rail"
-      ],
-      [
-       "hsr",
-       "high speed rail"
-      ],
-      [
-       "bus",
-       "sightseeing bus"
-      ]
+      "tall",
+      "small",
+      "short"
      ]
     },
     {
@@ -489,6 +734,79 @@
      "type": "scan",
      "prompt": "到壁畫前掃描「高雄車站」，打開最後一道鎖！",
      "target": 0
+    },
+    {
+     "type": "speak",
+     "prompt": "朗讀員請唸，組員跟著唸一次：",
+     "text": "What do you see? I see the 85 Sky Tower. It's tall."
+    }
+   ]
+  },
+  {
+   "id": "lv_harbor",
+   "landmark": "harbor",
+   "title": {
+    "zh": "港邊散步",
+    "en": "Harbor Walk"
+   },
+   "unlock": [
+    "lv_city"
+   ],
+   "reward": {
+    "stamp": true,
+    "word": "bridge"
+   },
+   "steps": [
+    {
+     "type": "explore",
+     "prompt": "點點看港邊的四個地方，聽貓站長介紹。",
+     "require": [
+      "hot_bridge",
+      "hot_pier2",
+      "hot_museum",
+      "hot_love"
+     ]
+    },
+    {
+     "type": "hotspot",
+     "prompt": "It looks like a heart. 找到愛心形狀的地方並點它。",
+     "targets": [
+      "hot_love"
+     ],
+     "mode": "all",
+     "hint": "在河邊，彎彎曲曲的步道附近。"
+    },
+    {
+     "type": "choice",
+     "prompt": "The bridge can ____.",
+     "options": [
+      "turn",
+      "fly",
+      "swim"
+     ],
+     "answer": "turn",
+     "feedback": {
+      "right": "Yes! 大港橋會旋轉。",
+      "wrong": "橋不會這樣喔！"
+     }
+    },
+    {
+     "type": "fill",
+     "prompt": "把句子填完整：",
+     "text": "We can get to the Pier-2 Art Center ___ light rail.",
+     "answers": [
+      "by"
+     ],
+     "bank": [
+      "by",
+      "on",
+      "at"
+     ]
+    },
+    {
+     "type": "speak",
+     "prompt": "朗讀員請唸，組員跟著唸一次：",
+     "text": "Let's go to the Pier-2 Art Center by light rail!"
     }
    ]
   }
@@ -612,8 +930,13 @@
      "parallel": true
     },
     {
+     "do": "sound",
+     "name": "whoosh",
+     "parallel": true
+    },
+    {
      "do": "say",
-     "text": "The high speed rail is fast!"
+     "text": "This is the High Speed Rail. It's fast!"
     }
    ]
   },
@@ -647,11 +970,12 @@
     },
     {
      "do": "sound",
-     "name": "bell"
+     "name": "bell",
+     "parallel": true
     },
     {
      "do": "say",
-     "text": "I go by light rail."
+     "text": "This is the light rail. Ding ding!"
     }
    ]
   },
@@ -670,8 +994,13 @@
      "parallel": true
     },
     {
+     "do": "sound",
+     "name": "honk",
+     "parallel": true
+    },
+    {
      "do": "say",
-     "text": "The bus is red."
+     "text": "This is a bus. It's red."
     }
    ]
   },
@@ -831,11 +1160,147 @@
    "do": [
     {
      "do": "message",
-     "text": "這是高雄市花：木棉花 red silk-cotton"
+     "text": "這是木棉花，高雄市的市樹（red silk-cotton）"
     },
     {
      "do": "say",
-     "text": "Red silk-cotton. It is the city flower of Kaohsiung."
+     "text": "It's red silk-cotton. It's red!"
+    }
+   ]
+  },
+  {
+   "name": "點85大樓",
+   "when": {
+    "event": "tap",
+    "target": "hot_85"
+   },
+   "if": [],
+   "do": [
+    {
+     "do": "guideSay",
+     "text": "It's the 85 Sky Tower. It's tall!",
+     "zh": "85 大樓：畫裡最高的大樓。",
+     "motion": "talk",
+     "point": "hot_85"
+    }
+   ]
+  },
+  {
+   "name": "點音樂中心",
+   "when": {
+    "event": "tap",
+    "target": "hot_music"
+   },
+   "if": [],
+   "do": [
+    {
+     "do": "guideSay",
+     "text": "It's a music center. Let's sing!",
+     "zh": "高雄流行音樂中心，輕軌會經過這裡。",
+     "motion": "cheer",
+     "point": "hot_music"
+    }
+   ]
+  },
+  {
+   "name": "點高雄車站",
+   "when": {
+    "event": "tap",
+    "target": "hot_station"
+   },
+   "if": [],
+   "do": [
+    {
+     "do": "guideSay",
+     "text": "This is Kaohsiung Station. We can take the train and the MRT here.",
+     "zh": "高雄車站：可以搭火車，也可以搭捷運。",
+     "motion": "point",
+     "point": "hot_station"
+    }
+   ]
+  },
+  {
+   "name": "點大港橋",
+   "when": {
+    "event": "tap",
+    "target": "hot_bridge"
+   },
+   "if": [],
+   "do": [
+    {
+     "do": "guideSay",
+     "text": "It's a bridge. It can turn!",
+     "zh": "大港橋：台灣第一座會水平旋轉的橋。",
+     "motion": "cheer",
+     "point": "hot_bridge"
+    }
+   ]
+  },
+  {
+   "name": "點駁二",
+   "when": {
+    "event": "tap",
+    "target": "hot_pier2"
+   },
+   "if": [],
+   "do": [
+    {
+     "do": "guideSay",
+     "text": "It's an art center.",
+     "zh": "駁二藝術特區：搭輕軌到「駁二大義站」就到了。",
+     "motion": "talk",
+     "point": "hot_pier2"
+    }
+   ]
+  },
+  {
+   "name": "點美術館",
+   "when": {
+    "event": "tap",
+    "target": "hot_museum"
+   },
+   "if": [],
+   "do": [
+    {
+     "do": "guideSay",
+     "text": "It's a museum. Let's see art!",
+     "zh": "高雄市立美術館：輕軌有「美術館站」。",
+     "motion": "talk",
+     "point": "hot_museum"
+    }
+   ]
+  },
+  {
+   "name": "點愛河之心",
+   "when": {
+    "event": "tap",
+    "target": "hot_love"
+   },
+   "if": [],
+   "do": [
+    {
+     "do": "guideSay",
+     "text": "It looks like a heart!",
+     "zh": "愛河之心：兩個湖連起來，像一顆愛心。",
+     "motion": "nod",
+     "point": "hot_love"
+    }
+   ]
+  },
+  {
+   "name": "點高雄熊",
+   "when": {
+    "event": "tap",
+    "target": "hot_bear"
+   },
+   "if": [],
+   "do": [
+    {
+     "do": "guideSay",
+     "text": "Look! It's Kaohsiung Bear. Say hello!",
+     "zh": "高雄熊在跟你揮手，跟他說 Hello！",
+     "motion": "wave",
+     "point": "hot_bear"
     }
    ]
   }

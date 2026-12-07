@@ -137,7 +137,7 @@ async function enterMural() {
       onChange: () => { state.ctx?.onChange?.(); varsChanged(); },
       get guide() { return state.guide; },
     });
-    if (state.proj.guide?.object && state.proj.objById[state.proj.guide.object]) state.guide = new Guide($('#play'), state.proj, state.mural, { onTap: guideTapped });
+    if (state.proj.guide?.object && state.proj.objById[state.proj.guide.object]) state.guide = new Guide($('#play'), state.proj, state.mural, { onTap: () => onTapObject(state.proj.objById[state.proj.guide.object]) });   // 點跳出來的站長＝點壁畫上的站長
     setFormatter((t) => state.rt.fmt(t));
     state.mural.refreshTexts();
     $('#loading').classList.add('hidden');

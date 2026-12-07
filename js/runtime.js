@@ -19,7 +19,7 @@ export const ACTIONS = {
   guideSay: '導覽角色說話', guideIn: '導覽角色跳出來', guideOut: '導覽角色回壁畫',
   setVar: '設定變數', addVar: '變數加減', wait: '等待', completeStep: '完成這一步',
 };
-export const SOUNDS = { ding: '叮（答對）', buzz: '嗶（答錯）', bell: '鈴鈴（輕軌）', chime: '叮咚（車站）', roar: '吼聲', stamp: '蓋章' };
+export const SOUNDS = { ding: '叮（答對）', buzz: '嗶（答錯）', bell: '鈴鈴（輕軌）', chime: '叮咚（車站）', honk: '叭叭（汽車喇叭）', whoosh: '咻～（高鐵經過）', roar: '吼聲', stamp: '蓋章' };
 
 function compare(a, op, b) {
   const na = Number(a), nb = Number(b);

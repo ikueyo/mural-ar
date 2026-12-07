@@ -30,7 +30,10 @@
    "text": "Hi! I'm Station Master Mikan. Tap a pin to start!",
    "zh": "嗨！我是貓站長，點 📍 開始冒險吧！",
    "motion": "wave"
-  }
+  },
+  "model": "models/mikan.glb",
+  "modelYaw": 0,
+  "look": "normal"
  },
  "objects": [
   {

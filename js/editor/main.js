@@ -780,8 +780,8 @@ function renderGuideProps(P) {
     box.append(row(h('span', { class: 'nm' }, '📦 ' + g.model), btn('換檔', pickModel, 'small'),
       btn('移除', () => { delete g.model; changed({ list: true }); draw3d(); }, 'danger small')),
       row(field('模型轉向（度）', num(g.modelYaw ?? 0, set('modelYaw'), { placeholder: '0' })),
-        field('著色', sel([['normal', '一般'], ['toon', '卡通（接近手繪）']], g.look || 'normal', set('look')))),
-      h('p', { class: 'muted' }, clips.length ? `檔案裡的動作：${clips.join('、')}` : '檔案裡沒有找到動作。'));
+        field('著色', sel([['normal', '一般（有光影）'], ['flat', '原圖顏色（不打光）'], ['toon', '卡通']], g.look || 'normal', set('look')))),
+      h('p', { class: 'muted' }, clips.length ? `檔案裡的動作：${clips.join('、')}` : '這個模型沒有骨架動作，會用「整隻一起動」的方式表演：呼吸、說話時點頭、揮手時左右擺、指向時轉身、歡呼時跳起來轉一圈。想要手會揮、嘴會動，要先綁骨架（例如上傳到 Meshy 的 Auto Rigging）。'));
     if (clips.length) {
       g.clips ??= {};
       const auto = (m) => ({ idle: /idle|stand|breath|wait/i, talk: /talk|speak|chat|yes|nod/i, wave: /wave|hello|hi|greet/i, point: /point|show|punch/i,

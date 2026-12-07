@@ -59,11 +59,13 @@ export class Guide {
 
   // ---------- 位置 ----------
   hostRect() { return this.host.getBoundingClientRect(); }
-  aspect() { return this.obj ? this.obj.w / this.obj.h : 1; }
+  // 3D 模型是全身站姿，比壁畫裡的半身去背圖窄、也畫大一點
+  aspect() { return this.view3d ? 0.82 : this.obj ? this.obj.w / this.obj.h : 1; }
+  scale3d() { return this.view3d ? 1.18 : 1; }
   dock() {
     const r = this.hostRect(), inset = this.mural.inset || { right: 0, bottom: 0 };
     const availH = r.height - inset.bottom - 70;
-    let hgt = Math.max(150, Math.min(availH, r.height * (this.cfg.size / 100), 520));
+    let hgt = Math.max(150, Math.min(availH, r.height * (this.cfg.size / 100) * this.scale3d(), 600));
     let w = hgt * this.aspect();
     const maxW = Math.max(140, (r.width - inset.right) * 0.42);
     if (w > maxW) { w = maxW; hgt = w / this.aspect(); }
@@ -121,13 +123,12 @@ export class Guide {
       this.fly.classList.remove('hidden'); this.layer.classList.add('active');
       this.obj.el.classList.add(this.cfg.leave === 'ghost' ? 'guide-ghost' : 'guide-away');
       sfx.pop();
-      const T = (x, y, k1, k2 = k1) => `translate(${x}px, ${y}px) scale(${k1}, ${k2})`;
-      const sx = s.left - d.left, sy = s.top - d.top, kx = s.w / d.w, ky = s.h / d.h;
-      const peak = Math.min(sy, 0) - d.h * 0.28;
+      const T = (x, y, k) => `translate(${x}px, ${y}px) scale(${k})`;
+      const m = this.mapTo(s, d), peak = Math.min(m.y, 0) - d.h * 0.28;
       const fl = this.fly.animate([
-        { transform: T(sx, sy, kx, ky), offset: 0 },
-        { transform: T(sx, sy - s.h * 0.08, kx * 1.06, ky * 1.06), offset: 0.2, easing: 'ease-out' },
-        { transform: T(sx * 0.45, peak, 1.14), offset: 0.58, easing: 'ease-in' },
+        { transform: T(m.x, m.y, m.k), offset: 0 },
+        { transform: T(m.x - d.w * m.k * 0.03, m.y - s.h * 0.08, m.k * 1.06), offset: 0.2, easing: 'ease-out' },
+        { transform: T(m.x * 0.45, peak, 1.14), offset: 0.58, easing: 'ease-in' },
         { transform: T(0, 0, 1), offset: 1 },
       ], { duration: 1150, easing: 'cubic-bezier(.4,0,.3,1)' });
       if (v3) setTimeout(() => this.crossfade(true), 450);
@@ -141,6 +142,12 @@ export class Guide {
       this.keep();
     })();
     return this._flight;
+  }
+  // 把站在角落的框（d）縮放、移動到壁畫上的物件位置（s）：等比例縮放、上緣與水平中心對齊
+  // 2D 圖在框裡是「等比例、靠上置中」，所以用圖實際顯示的高度來算
+  mapTo(s, d) {
+    const a2 = this.obj.w / this.obj.h, imgH = Math.min(d.h, d.w / a2), k = s.h / imgH;
+    return { k, x: s.left + s.w / 2 - d.left - (d.w * k) / 2, y: s.top - d.top };
   }
   crossfade(to3d) {
     const c2 = this.act.querySelector('.g-2d'), c3 = this.view3d?.canvas; if (!c2 || !c3) return;
@@ -159,11 +166,11 @@ export class Guide {
     sfx.popBack();
     if (this.view3d) setTimeout(() => this.crossfade(false), 300);
     this.shadow.animate([{ opacity: 1 }, { opacity: 0 }], { duration: 250, fill: 'forwards' });
-    const end = s ? `translate(${s.left - d.left}px, ${s.top - d.top}px) scale(${s.w / d.w}, ${s.h / d.h})`
-      : `translate(0, ${this.hostRect().height - d.top + 20}px) scale(1)`;
+    const m = s && this.mapTo(s, d);
+    const end = m ? `translate(${m.x}px, ${m.y}px) scale(${m.k})` : `translate(0, ${this.hostRect().height - d.top + 20}px) scale(1)`;
     await this.fly.animate([
       { transform: 'translate(0,0) scale(1)' },
-      { transform: `translate(${(s ? s.left - d.left : 0) * 0.5}px, ${-d.h * 0.2}px) scale(1.08)`, offset: 0.4 },
+      { transform: `translate(${(m ? m.x : 0) * 0.5}px, ${-d.h * 0.2}px) scale(1.08)`, offset: 0.4 },
       { transform: end },
     ], { duration: 900, easing: 'cubic-bezier(.5,0,.4,1)' }).finished.catch(() => {});
     this.fly.classList.add('hidden'); this.layer.classList.remove('active');

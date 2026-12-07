@@ -255,7 +255,7 @@ async function openLevel(lv, force = false) {
   const landscape = innerWidth > innerHeight;
   state.mural.inset = landscape ? { right: $('#panel').offsetWidth + 24, bottom: 0 } : { right: 0, bottom: $('#panel').offsetHeight + 24 };
   state.mural.showMarkers(false); $('#mapHint').classList.add('hidden');
-  state.guide?.relayout();
+  state.guide?.goBack();                // 開始闖關：站長先回壁畫，需要時再出來提示
   await state.mural.zoomToBox(lm.bbox);
   state.rt.dispatch('levelStart', lv.id);
   renderStep();

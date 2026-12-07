@@ -2,6 +2,7 @@ import { loadProject, projectFiles } from './project.js';
 import { Mural } from './mural.js';
 import { Runtime } from './runtime.js';
 import { STEPS, setFormatter, refreshTemplates } from './steps.js';
+import { Guide } from './guide.js';
 import * as db from './db.js';
 import * as sfx from './sfx.js';
 
@@ -11,8 +12,8 @@ const CACHE = 'mural-pack';
 const GROUPS = 8;
 const CORE = [
   './', 'index.html', 'style.css', 'manifest.webmanifest', 'targets.html',
-  'js/app.js', 'js/project.js', 'js/mural.js', 'js/runtime.js', 'js/steps.js', 'js/db.js', 'js/sfx.js', 'js/scan.js',
-  'vendor/three.module.js', 'vendor/addons/renderers/CSS3DRenderer.js',
+  'js/app.js', 'js/project.js', 'js/mural.js', 'js/runtime.js', 'js/steps.js', 'js/db.js', 'js/sfx.js', 'js/scan.js', 'js/guide.js', 'js/guide3d.js',
+  'vendor/three.module.js', 'vendor/addons/renderers/CSS3DRenderer.js', 'vendor/addons/loaders/GLTFLoader.js', 'vendor/addons/utils/BufferGeometryUtils.js',
   'vendor/mindar-image-three.prod.js', 'vendor/controller-mGt1s8dJ.js', 'vendor/ui-fBadYuor.js',
   'icons/icon-180.png', 'icons/icon-512.png',
 ];
@@ -104,7 +105,7 @@ function standaloneHint() {
 
 // ---------- 掃描進入 ----------
 $('#goBtn').onclick = async () => {
-  sfx.unlockAudio(); sfx.primeSpeech();
+  sfx.unlockAudio(); sfx.primeSpeech(); Guide.requestTilt();
   if (sessionStorage.getItem('entered') === state.group) return enterMural();
   show('scan'); $('#scanStatus').textContent = '啟動相機中…';
   const { startScan } = await import('./scan.js');
@@ -115,7 +116,7 @@ $('#goBtn').onclick = async () => {
   } catch (e) { $('#scanStatus').textContent = '相機無法啟動：' + (e.message || e); }
 };
 $('#scanBack').onclick = async () => { (await import('./scan.js')).stopScan(); show('home'); };
-$('#skipScan').onclick = () => { sfx.unlockAudio(); sfx.primeSpeech(); enterMural(); };
+$('#skipScan').onclick = () => { sfx.unlockAudio(); sfx.primeSpeech(); Guide.requestTilt(); enterMural(); };
 
 async function enterMural() {
   (await import('./scan.js')).stopScan?.();
@@ -127,14 +128,16 @@ async function enterMural() {
     state.proj = await loadProject((k) => ($('#loadBar').style.width = k * 100 + '%'), state.source);
     for (const o of state.proj.objects) if (o.anim?.image && state.files?.[o.anim.image]) o._animBlob = state.files[o.anim.image];
     state.mural = new Mural($('#muralView'), state.proj, {
-      onTapObject, onTapEmpty: (w) => state.ctx?.onEmptyTap?.(w),
+      onTapObject, onTapEmpty: (w) => { state.guide?.stepAside(); state.ctx?.onEmptyTap?.(w); },
       fmt: (t) => (state.rt ? state.rt.fmt(t) : t),
     });
     state.rt = new Runtime(state.proj, state.mural, {
       say, message: (t) => toast(t, 2600),
       completeStep: () => state.ctx?.complete(),
       onChange: () => { state.ctx?.onChange?.(); varsChanged(); },
+      get guide() { return state.guide; },
     });
+    if (state.proj.guide?.object && state.proj.objById[state.proj.guide.object]) state.guide = new Guide($('#play'), state.proj, state.mural, { onTap: guideTapped });
     setFormatter((t) => state.rt.fmt(t));
     state.mural.refreshTexts();
     $('#loading').classList.add('hidden');
@@ -144,6 +147,34 @@ async function enterMural() {
   updateRouteHint();
   renderHud();
   state.rt.dispatch('enter');
+  greet();
+}
+
+// ---------- 導覽角色（貓站長）----------
+// 進入壁畫時打招呼（每次開啟只說一次）
+function greet() {
+  const g = state.guide, t = state.proj.guide?.greet;
+  if (!g || state.greeted || !(t?.text || t?.zh)) return;
+  state.greeted = true;
+  setTimeout(() => !state.level && g.say({ ...t, text: state.rt.fmt(t.text), zh: state.rt.fmt(t.zh), motion: t.motion || 'wave' }), 700);
+}
+// 點到導覽角色：有設定規則就照規則；沒有的話給「這一步的提示」，在地圖上就提醒下一關
+function guideTapped() {
+  const id = state.proj.guide.object;
+  if (state.rt.hasRule('tap', id)) return state.rt.dispatch('tap', id);
+  guideHelp();
+}
+function guideHelp(force) {
+  const g = state.guide; if (!g) return;
+  const s = state.level?.steps[state.stepIndex];
+  if (s) {
+    if (s.hint) return g.say({ text: state.rt.fmt(s.hint), motion: 'think' });
+    return g.say({ text: 'Look carefully. You can do it!', zh: '仔細看看壁畫，你一定可以的！', motion: 'nod' });
+  }
+  const next = state.proj.levels.find((l) => levelState(l) === 'open');
+  if (!next) return g.say({ text: 'Great job! You finished them all!', zh: '太厲害了，全部完成！', motion: 'cheer' });
+  const lm = state.proj.landmarks.find((l) => l.level === next.id);
+  g.say({ text: `Let's go to ${next.title.en || 'the next stop'}!`, zh: `點 📍「${lm?.name?.zh || next.title.zh}」開始下一關。`, motion: 'point' });
 }
 
 // ---------- 計分欄：勾選「顯示在畫面上」的變數 ----------
@@ -183,6 +214,12 @@ function updateRouteHint() {
 }
 
 function onTapObject(o) {
+  if (state.guide && o.id === state.proj.guide.object) {
+    // 這一步本身就要點導覽角色（例如「找到站長」）時，照常交給步驟判斷
+    if (state.level && JSON.stringify(state.level.steps[state.stepIndex]).includes(`"${o.id}"`)) { state.rt.dispatch('tap', o.id); state.ctx?.onObjectTap?.(o); return; }
+    return guideTapped();
+  }
+  state.guide?.stepAside();
   state.rt.dispatch('tap', o.id);
   if (state.level) { state.ctx?.onObjectTap?.(o); return; }
   // 地圖模式：圖片物件顯示中英名稱
@@ -218,6 +255,7 @@ async function openLevel(lv, force = false) {
   const landscape = innerWidth > innerHeight;
   state.mural.inset = landscape ? { right: $('#panel').offsetWidth + 24, bottom: 0 } : { right: 0, bottom: $('#panel').offsetHeight + 24 };
   state.mural.showMarkers(false); $('#mapHint').classList.add('hidden');
+  state.guide?.relayout();
   await state.mural.zoomToBox(lm.bbox);
   state.rt.dispatch('levelStart', lv.id);
   renderStep();
@@ -234,6 +272,12 @@ function renderStep() {
     complete: () => { next.disabled = false; next.classList.add('pulse'); },
     scan: (target) => scanFor(target),
     confirm: confirmBox,
+    // 答錯太多次：導覽角色跳出來提示
+    miss: () => {
+      const n = Number(state.proj.guide?.autoHint ?? 2);
+      if (state.guide && n > 0 && ++ctx.misses >= n) { ctx.misses = 0; guideHelp(); }
+    },
+    misses: 0,
   };
   next.classList.remove('pulse');
   const body = $('#pBody'); body.innerHTML = ''; state.mural.highlight([]);
@@ -242,6 +286,7 @@ function renderStep() {
   body.scrollTop = 0;
   state.rt.dispatch('stepStart');
 }
+$('#pBody').addEventListener('click', (e) => { if (e.target.closest('.hint-btn') && state.guide) guideHelp(); });
 $('#pNext').onclick = () => {
   if (state.stepIndex < state.level.steps.length - 1) { state.stepIndex++; renderStep(); }
   else finishLevel();
@@ -261,6 +306,7 @@ function closeLevel() {
   state.mural.highlight([]);
   $('#panel').classList.add('hidden');
   state.mural.inset = { right: 0, bottom: 0 };
+  state.guide?.relayout();
   state.mural.showMarkers(true); $('#mapHint').classList.remove('hidden');
   state.mural.fitAll();
   refreshMarkers(); updateRouteHint();

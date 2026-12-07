@@ -12,6 +12,7 @@ projects/boai/
   objects/*.png     ← 物件圖（建議：跟背景同尺寸的透明 PNG，物件留在原位）
   anims/*.webp      ← 去背動畫（GIF／APNG／動態 WebP）
   audio/*.mp3       ← 選用：真人錄音
+  models/*.glb      ← 選用：導覽角色的 3D 模型（含骨架動作）
   scan/             ← 掃描進入用的辨識圖與 targets.mind
 ```
 
@@ -26,6 +27,7 @@ projects/boai/
 | `landmarks` | 地標（地圖上的「站」） |
 | `levels` | 關卡與步驟 |
 | `entry` | 進入方式：`targets` 辨識檔、`targetCount` 辨識圖張數 |
+| `guide` | 選用：導覽角色（見下方「導覽角色 guide」） |
 
 ## 物件 objects
 
@@ -113,9 +115,38 @@ projects/boai/
 | `say` | `text`、`audio` | 說英文（有錄音檔就播錄音，沒有就用 iPad 內建語音） |
 | `sound` | `name` | 音效：`ding`、`buzz`、`bell`、`chime`、`roar`、`stamp` |
 | `message` | `text` | 跳出一段訊息 |
+| `guideSay` | `text`、`zh`、`motion`、`point`、`audio`、`speak` | 導覽角色跳出來說話：`text` 英文（會唸出來）、`zh` 中文字幕、`motion` 動作（`talk` 說話、`wave` 揮手、`point` 指向、`cheer` 歡呼、`think` 想一想、`nod` 點頭）、`point` 說話時指著哪個物件（物件會發光）；`speak: false` 不唸 |
+| `guideIn`、`guideOut` | — | 導覽角色跳出來／回到壁畫 |
 | `setVar`、`addVar` | `var`、`value` | 設定變數、對變數做加減 |
 | `wait` | `ms` | 等待 |
 | `completeStep` | — | 完成目前這一步 |
+
+## 導覽角色 guide
+
+壁畫裡的某個角色（例如貓站長）可以「跳出畫面」，站在畫面角落當小幫手：
+
+```json
+"guide": {
+  "object": "mikan",                         // 哪個物件當導覽角色（要是去背圖物件）
+  "name": { "zh": "貓站長", "en": "Station Master Mikan" },
+  "dock": "left",                            // 站在左下角 left／右下角 right
+  "size": 46,                                // 大小：畫面高度的 %
+  "leave": "hide",                           // 跳出後壁畫原位：hide 變空（背景要乾淨）、ghost 留下淡淡的影子
+  "returnAfter": 6,                          // 說完幾秒後回壁畫（0 = 不回去）
+  "autoHint": 2,                             // 關卡中答錯幾次就自動出來說這一步的提示（0 = 關閉）
+  "greet": { "text": "Hi! I'm Station Master Mikan.", "zh": "嗨！我是貓站長。", "motion": "wave" },
+  "model": "models/mikan.glb",               // 選用：3D 模型
+  "modelYaw": 0,                             // 3D 模型轉向（度）
+  "look": "normal",                          // 3D 著色：normal 一般、toon 卡通
+  "clips": { "wave": "Armature|Hello" }      // 選用：手動指定動作對應；沒填就依名稱自動找
+}
+```
+
+- 學生點導覽角色（在壁畫裡或跳出來後都可以）：規則裡有「點擊這個物件」的規則就照規則；沒有的話，關卡中會說這一步的 `hint`，地圖上會提醒下一關
+- 關卡步驟按「💡 提示」時，導覽角色也會出來說
+- 學生開始點壁畫時，導覽角色沒在說話就會先回壁畫，不擋畫面
+- 3D 模型的動作名稱只要含有 `idle`、`talk`、`wave`、`point`、`cheer`／`jump`、`think`、`nod` 等字就會自動對應；
+  模型高度、位置會自動調整（統一縮放成同樣高度、腳踩在底部）
 
 ## 地標 landmarks
 

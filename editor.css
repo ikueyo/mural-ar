@@ -48,7 +48,7 @@ body.editor textarea { width: 100%; resize: vertical; }
 .emain.testing .left, .emain.testing .right { display: none; }
 .left, .right { background: var(--panel); overflow-y: auto; border-right: 1px solid var(--line); }
 .right { border-right: 0; border-left: 1px solid var(--line); padding: 12px 14px 60px; }
-.tabs { display: grid; grid-template-columns: repeat(5, 1fr); position: sticky; top: 0; background: var(--panel); border-bottom: 1px solid var(--line); z-index: 2; }
+.tabs { display: grid; grid-template-columns: repeat(6, 1fr); position: sticky; top: 0; background: var(--panel); border-bottom: 1px solid var(--line); z-index: 2; }
 .tabs button { background: none; border: 0; border-bottom: 3px solid transparent; color: var(--ink-3); padding: 10px 0; font-weight: 700; cursor: pointer; }
 .tabs button:hover { color: var(--ink); }
 .tabs button.on { color: var(--accent-ink); border-color: var(--accent); }

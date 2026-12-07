@@ -2,6 +2,7 @@
 import { h, field, row, sel, txt, area, num, chk, btn, multi } from './ui.js';
 import { EVENTS, OPS, COND_KINDS, ACTIONS, SOUNDS } from '../runtime.js';
 import { EFFECTS, IDLE_NAMES } from '../mural.js';
+import { MOTIONS } from '../guide.js';
 
 const objName = (o) => `${o.label?.zh || o.id}${o.kind === 'button' ? '（按鈕）' : o.kind === 'hotspot' ? '（熱點）' : ''}`;
 const objOpts = (E, filter = () => true) => E.proj.objects.filter(filter).map((o) => [o.id, objName(o)]);
@@ -65,6 +66,14 @@ function actionFields(E, a, onChange, redraw) {
     case 'setVar': return [sel([['', '（選變數）'], ...varOpts(E)], a.var, set('var')), '＝', txt(a.value, set('value'), { class: 'w-s' })];
     case 'addVar': return [sel([['', '（選變數）'], ...varOpts(E)], a.var, set('var')), '加', num(a.value, set('value'), { class: 'w-s', placeholder: '1 或 -1' })];
     case 'wait': return [...ms('秒', 1)];
+    case 'guideSay': return [
+      E.proj.guide?.object ? null : h('span', { class: 'muted' }, '（先到「導覽」分頁選導覽角色）'),
+      txt(a.text, set('text'), { placeholder: 'English（會唸出來，可用 {變數}）', class: 'w-m' }),
+      txt(a.zh, set('zh'), { placeholder: '中文字幕（選填）', class: 'w-m' }),
+      sel(Object.entries(MOTIONS), a.motion || 'talk', set('motion')),
+      sel([['', '（不指東西）'], ...objOpts(E)], a.point, set('point'), { title: '說話時指著哪個物件（物件會發光）' }),
+      txt(a.audio, set('audio'), { placeholder: '錄音檔（選填）audio/xx.mp3', class: 'w-m' })];
+    case 'guideIn': case 'guideOut': return [E.proj.guide?.object ? null : h('span', { class: 'muted' }, '（先到「導覽」分頁選導覽角色）')];
     default: return [];
   }
 }

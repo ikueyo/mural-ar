@@ -92,3 +92,41 @@ export function say(text, src) {
   if (v) u.voice = v;
   speechSynthesis.speak(u);
 }
+
+// 導覽角色跳出畫面的「咻～啵」
+export function pop() {
+  const c = unlockAudio(), o = c.createOscillator(), g = c.createGain();
+  o.type = "sine"; o.frequency.setValueAtTime(320, c.currentTime); o.frequency.exponentialRampToValueAtTime(1400, c.currentTime + 0.32);
+  g.gain.setValueAtTime(0.0001, c.currentTime); g.gain.exponentialRampToValueAtTime(0.22, c.currentTime + 0.05); g.gain.exponentialRampToValueAtTime(0.001, c.currentTime + 0.4);
+  o.connect(g).connect(c.destination); o.start(); o.stop(c.currentTime + 0.45);
+  tone(1568, 0.36, 0.25, "triangle", 0.18);
+}
+export function popBack() { tone(1200, 0, 0.12, "triangle", 0.15); tone(700, 0.1, 0.25, "sine", 0.15); }
+
+// 說完才 resolve（給導覽角色等待用）；沒有語音或語音沒反應時，用文字長度估計
+export function sayAsync(text, src, { rate = 0.85 } = {}) {
+  const guess = 600 + String(text || "").length * 70;
+  speechSynthesis.cancel();
+  try { voiceNode?.stop(); } catch {}
+  const buf = voiceBufs[src];
+  if (buf) {
+    const c = unlockAudio();
+    voiceNode = c.createBufferSource(); voiceNode.buffer = buf; voiceNode.connect(c.destination);
+    const n = voiceNode;
+    return new Promise((ok) => { n.onended = ok; n.start(); setTimeout(ok, buf.duration * 1000 + 500); });
+  }
+  if (!("speechSynthesis" in window)) return new Promise((ok) => setTimeout(ok, guess));
+  return new Promise((ok) => {
+    const u = new SpeechSynthesisUtterance(text);
+    u.lang = "en-US"; u.rate = rate;
+    const v = speechSynthesis.getVoices().find((v) => v.lang === "en-US" && v.localService);
+    if (v) u.voice = v;
+    let started = false, done = false;
+    const end = () => { if (!done) { done = true; ok(); } };
+    u.onstart = () => (started = true); u.onend = end; u.onerror = end;
+    speechSynthesis.speak(u);
+    setTimeout(() => { if (!started) end(); }, 1500);       // 沒有語音引擎（或被擋）時不要卡住
+    setTimeout(end, guess * 3 + 4000);
+  });
+}
+export function stopSpeech() { speechSynthesis.cancel(); try { voiceNode?.stop(); } catch {} }

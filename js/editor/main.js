@@ -5,6 +5,7 @@ import { Runtime } from '../runtime.js';
 import * as sfx from '../sfx.js';
 import { h, field, row, sel, txt, num, chk, btn, multi, area } from './ui.js';
 import { ruleEditor, ruleSummary, stepEditor, STEP_TYPES } from './forms.js';
+import { MOTIONS, GUIDE_DEFAULTS } from '../guide.js';
 
 const $ = (s) => document.querySelector(s);
 const E = window.E = {
@@ -39,6 +40,7 @@ function serialize(p = E.proj) {
   const clean = (v) => JSON.parse(JSON.stringify(v ?? null));
   return {
     format: 'mural-levels/1', id: p.id, title: p.title, canvas: p.canvas, entry: p.entry,
+    ...(p.guide?.object ? { guide: clean(p.guide) } : {}),
     variables: clean(p.variables || []), rules: clean(p.rules || []),
     objects: p.objects.map((o) => Object.fromEntries(OBJ_KEYS.filter((k) => o[k] !== undefined).map((k) => [k, clean(o[k])]))),
     landmarks: p.landmarks.map(({ bbox, ...lm }) => clean(lm)),
@@ -290,13 +292,14 @@ function addHotspot() {
 
 // ---------- 參照更新（改 id 時） ----------
 function renameRefs(kind, from, to) {
-  const keys = kind === 'object' ? ['target', 'require', 'objects', 'highlight'] : kind === 'var' ? ['var'] : kind === 'level' ? ['unlock', 'level', 'target'] : [];
+  const keys = kind === 'object' ? ['target', 'require', 'objects', 'highlight', 'point'] : kind === 'var' ? ['var'] : kind === 'level' ? ['unlock', 'level', 'target'] : [];
   const walk = (v, key) => {
     if (Array.isArray(v)) return v.map((x) => walk(x, key));
     if (v && typeof v === 'object') { for (const k of Object.keys(v)) v[k] = walk(v[k], k); return v; }
     return keys.includes(key) && v === from ? to : v;
   };
   walk(E.proj.rules); walk(E.proj.levels); walk(E.proj.landmarks);
+  if (kind === 'object' && E.proj.guide?.object === from) E.proj.guide.object = to;
   if (kind === 'object') for (const l of E.proj.levels) for (const s of l.steps) for (const p of s.pairs || []) if (p[0] === from) p[0] = to;
   if (kind === 'var') for (const r of [...E.proj.rules, ...E.proj.levels.flatMap((l) => l.steps.flatMap((s) => s.rules || []))]) if (r.when?.event === 'varChange' && r.when.target === from) r.when.target = to;
 }
@@ -359,6 +362,16 @@ function renderList() {
     L.append(h('p', { class: 'muted' }, '在訊息、說英文、題目、按鈕文字裡寫 {變數名稱}，就會顯示目前的數值。'));
     L.append(btn('＋ 變數', () => { p.variables.push({ name: uniqueId('分數', new Set(p.variables.map((v) => v.name))), initial: 0 }); changed({ list: true }); }, 'add'));
   }
+  if (E.tab === 'guide') {
+    const g = p.guide, o = g?.object && p.objById[g.object];
+    L.append(h('p', { class: 'muted' }, '導覽角色會從壁畫裡跳出來，站在畫面角落說話、給提示。可以用 2D 去背圖，也可以換成 3D 模型。'));
+    L.append(h('div', { class: 'item' + (isSel('guide', 0) ? ' on' : ''), onclick: () => select({ type: 'guide', id: 0 }) },
+      '🐱', h('span', { class: 'nm' }, o ? (g.name?.zh || o.label?.zh || o.id) : '（還沒設定導覽角色）'), g?.model ? h('span', { class: 'tag' }, '3D') : null));
+    const says = [...p.rules.map((r, i) => [r, i])].filter(([r]) => (r.do || []).some((a) => /^guide/.test(a.do)));
+    if (says.length) L.append(h('p', { class: 'muted' }, '用到導覽角色的規則：'));
+    for (const [r, i] of says) L.append(h('div', { class: 'item', onclick: () => { document.querySelector('#tabs [data-tab=rules]').click(); select({ type: 'rule', id: i }); } },
+      '⚡', h('span', { class: 'nm' }, r.name || ruleSummary(E, r))));
+  }
   if (E.tab === 'rules') {
     L.append(h('p', { class: 'muted' }, '這裡是整面壁畫隨時有效的規則。只在某一步有效的規則，請到「關卡」→ 自訂步驟裡設定。'));
     L.append(h('div', { class: 'acts-row' }, btn('＋ 規則', () => { p.rules.push({ name: '', when: { event: 'tap' }, if: [], do: [] }); changed({ list: true }); select({ type: 'rule', id: p.rules.length - 1 }); }, 'add')));
@@ -394,6 +407,7 @@ function renderProps() {
   if (s.type === 'landmark') return renderLandmarkProps(P, E.proj.landmarkById[s.id]);
   if (s.type === 'level') return renderLevelProps(P, E.proj.levelById[s.id]);
   if (s.type === 'templates') return renderTemplates(P);
+  if (s.type === 'guide') return renderGuideProps(P);
   if (s.type === 'rule') {
     const r = E.proj.rules[s.id]; if (!r) return;
     P.append(h('h3', {}, '⚡ 規則'), ruleEditor(E, r, () => changed(), () => { E.proj.rules.splice(s.id, 1); E.sel = null; changed({ list: true, props: true }); }));
@@ -697,6 +711,89 @@ async function importPack(file) {
   for (const v of pack.variables || []) if (!p.variables.some((x) => x.name === v.name)) p.variables.push(v);
   changed(); document.querySelector('#tabs [data-tab=levels]').click(); select({ type: 'level', id: lvId });
   toast(`已匯入「${lv.title?.zh || lvId}」${Object.keys(renames).length ? `（${Object.keys(renames).length} 個物件代號重複，已自動改名）` : ''}${sameCanvas ? '' : '；注意：壁畫尺寸不同，物件位置可能要重新擺'}`, 4000);
+}
+
+// ---------- 導覽角色 ----------
+// GLB 檔裡的動作名稱（直接讀檔頭的 JSON，不用載入 3D）
+async function glbClips(blob) {
+  try {
+    const b = await blob.arrayBuffer(), dv = new DataView(b);
+    if (dv.getUint32(0, true) !== 0x46546c67) return [];
+    const len = dv.getUint32(12, true), json = JSON.parse(new TextDecoder().decode(new Uint8Array(b, 20, len)));
+    return (json.animations || []).map((a, i) => a.name || `動作 ${i + 1}`);
+  } catch { return []; }
+}
+async function guideClips() {
+  const m = E.proj.guide?.model; if (!m) return [];
+  const blob = E.files.get(m) || await fetch(url(m)).then((r) => (r.ok ? r.blob() : null)).catch(() => null);
+  return blob ? glbClips(blob) : [];
+}
+function renderGuideProps(P) {
+  const p = E.proj;
+  const imgs = p.objects.filter((o) => o.kind === 'image');
+  if (!p.guide?.object) {
+    P.append(h('h3', {}, '🐱 導覽角色'),
+      h('div', { class: 'note' }, '選一個壁畫裡的角色物件（去背圖）當導覽小幫手。學生點它、或答錯太多次時，它會跳出畫面說話、給提示。'),
+      field('哪個物件當導覽角色', sel([['', '（選物件）'], ...imgs.map((o) => [o.id, o.label?.zh || o.id])], '', (v) => {
+        if (!v) return; const o = p.objById[v];
+        p.guide = { ...GUIDE_DEFAULTS, object: v, name: { zh: o.label?.zh || '', en: o.label?.en || '' } }; changed({ list: true, props: true });
+      })));
+    return;
+  }
+  const g = p.guide, set = (k) => (v) => { g[k] = v; changed(); };
+  g.greet ??= {};
+  P.append(h('h3', {}, '🐱 導覽角色', h('span', {}, btn('▶ 測試看看', () => startTest(), 'small'), ' ',
+      btn('取消導覽角色', () => { if (confirm('確定不使用導覽角色？（物件本身不會刪除）')) { delete p.guide; changed({ list: true, props: true }); } }, 'danger small'))),
+    field('哪個物件當導覽角色', sel(imgs.map((o) => [o.id, o.label?.zh || o.id]), g.object, (v) => { g.object = v; changed({ list: true }); })),
+    row(field('中文名稱', txt(g.name?.zh, (v) => { g.name = { ...g.name, zh: v }; changed(); })),
+      field('英文名稱', txt(g.name?.en, (v) => { g.name = { ...g.name, en: v }; changed(); }))),
+    h('h4', {}, '站在畫面哪裡'),
+    row(field('位置', sel([['left', '左下角'], ['right', '右下角']], g.dock || 'left', set('dock'))),
+      field('大小（畫面高度 %）', num(g.size ?? 46, set('size')))),
+    field('跳出來之後，壁畫上的原位', sel([['hide', '變空的（背景圖要是乾淨的）'], ['ghost', '留下淡淡的影子']], g.leave || 'hide', set('leave'))),
+    row(field('說完幾秒後回到壁畫（0＝不回去）', num(g.returnAfter ?? 6, set('returnAfter'))),
+      field('答錯幾次自動出來提示（0＝關閉）', num(g.autoHint ?? 2, set('autoHint')))),
+    h('h4', {}, '進入壁畫時打招呼（選填）'),
+    field('英文', txt(g.greet.text, (v) => { g.greet.text = v; changed(); }, { placeholder: "Hi! I'm Station Master Mikan." })),
+    field('中文字幕', txt(g.greet.zh, (v) => { g.greet.zh = v; changed(); }, { placeholder: '嗨！我是貓站長。' })),
+    field('打招呼的動作', sel(Object.entries(MOTIONS), g.greet.motion || 'wave', (v) => { g.greet.motion = v; changed(); })),
+    h('div', { class: 'note' }, '學生點導覽角色時：如果「規則」裡有設定點它要做什麼，就照規則；沒有的話，它會唸出這一步的「提示」；在地圖上則提醒下一關。關卡步驟裡按「💡 提示」時，它也會出來說。'));
+
+  // 3D 模型
+  const box = h('div', { class: 'sec' });
+  P.append(box);
+  const pickModel = async () => {
+    const f = await pickFile('.glb,model/gltf-binary'); if (!f) return;
+    const path = 'models/' + slug(f.name.replace(/\.glb$/i, '')) + '.glb';
+    putFile(path, f); g.model = path; g.clips = {}; changed({ list: true }); draw3d();
+    const n = (await glbClips(f)).length; toast(n ? `已加入模型，裡面有 ${n} 個動作` : '已加入模型，但檔案裡沒有動作（會靜止不動）', 3200);
+  };
+  const draw3d = async () => {
+    box.innerHTML = '';
+    box.append(h('h4', {}, '3D 模型（選填）'));
+    if (!g.model) {
+      box.append(h('p', { class: 'muted' }, '有 GLB 檔（含骨架動作）就能換成 3D 版；沒有的話用上面物件的 2D 去背圖。'),
+        btn('＋ 選 GLB 檔', pickModel, 'add'));
+      return;
+    }
+    const clips = await guideClips();
+    box.append(row(h('span', { class: 'nm' }, '📦 ' + g.model), btn('換檔', pickModel, 'small'),
+      btn('移除', () => { delete g.model; changed({ list: true }); draw3d(); }, 'danger small')),
+      row(field('模型轉向（度）', num(g.modelYaw ?? 0, set('modelYaw'), { placeholder: '0' })),
+        field('著色', sel([['normal', '一般'], ['toon', '卡通（接近手繪）']], g.look || 'normal', set('look')))),
+      h('p', { class: 'muted' }, clips.length ? `檔案裡的動作：${clips.join('、')}` : '檔案裡沒有找到動作。'));
+    if (clips.length) {
+      g.clips ??= {};
+      const auto = (m) => ({ idle: /idle|stand|breath|wait/i, talk: /talk|speak|chat|yes|nod/i, wave: /wave|hello|hi|greet/i, point: /point|show|punch/i,
+        cheer: /cheer|jump|victory|happy|clap|dance|thumb/i, think: /think|look|confus|no/i, nod: /nod|yes|agree/i }[m]);
+      for (const m of ['idle', ...Object.keys(MOTIONS)]) {
+        const guess = clips.find((c) => auto(m)?.test(c));
+        box.append(field(`${m === 'idle' ? '待機' : MOTIONS[m]}`, sel([['', `自動${guess ? '（' + guess + '）' : '（找不到，改用待機）'}`], ...clips.map((c) => [c, c])], g.clips[m] || '',
+          (v) => { if (v) g.clips[m] = v; else delete g.clips[m]; changed(); })));
+      }
+    }
+  };
+  draw3d();
 }
 
 // ---------- 在畫面上選位置、試跑動作 ----------

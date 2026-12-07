@@ -26,6 +26,9 @@ function thumb(o, size = 72) {
   return c;
 }
 
+// 答錯：音效＋通知 app（答錯太多次時，導覽角色會出來提示）
+const oops = (ctx) => { sfx.buzz(); ctx.miss?.(); };
+
 function wireHint(body) {
   body.querySelector('.hint-btn')?.addEventListener('click', () => body.querySelector('.hint-text').classList.remove('hidden'));
 }
@@ -68,7 +71,7 @@ export const STEPS = {
       const ok = b.textContent === String(s.answer);
       feedback(body, ok, s);
       if (ok) { b.classList.add('right'); sfx.ding(); body.querySelectorAll('.opt').forEach((x) => (x.disabled = true)); ctx.complete(); }
-      else { b.classList.remove('wrong'); void b.offsetWidth; b.classList.add('wrong'); sfx.buzz(); }
+      else { b.classList.remove('wrong'); void b.offsetWidth; b.classList.add('wrong'); oops(ctx); }
     }));
   },
 
@@ -78,7 +81,7 @@ export const STEPS = {
     const check = (val) => {
       const ok = s.answer == null ? String(val).trim() !== '' : String(val).trim().toLowerCase() === String(s.answer).toLowerCase();
       feedback(body, ok, s);
-      if (ok) { sfx.ding(); ctx.complete(); ctx.saveAnswer?.(val); } else sfx.buzz();
+      if (ok) { sfx.ding(); ctx.complete(); ctx.saveAnswer?.(val); } else oops(ctx);
       return ok;
     };
     if (s.input === 'choice') {
@@ -136,7 +139,7 @@ export const STEPS = {
             feedback(body, true, { feedback: { right: `${ctx.proj.objById[o.id].label.zh} = ${p.word}` } });
             if (pairs.every((x) => x.done)) { ctx.mural.highlight([]); ctx.complete(); }
           } else if (o) {
-            sfx.buzz(); feedback(body, false, s);
+            oops(ctx); feedback(body, false, s);
           }
         };
         window.addEventListener('pointermove', move); window.addEventListener('pointerup', up);
@@ -166,7 +169,7 @@ export const STEPS = {
     };
     draw();
     const wrong = () => {
-      miss++; sfx.buzz();
+      miss++; oops(ctx);
       const f = body.querySelector('.feedback'); f.className = 'feedback wrong'; f.textContent = fmt(s.feedback?.wrong || '不是這裡，再找找看！');
       if (s.hint && miss >= 3) body.querySelector('.hint-text')?.classList.remove('hidden');
     };
@@ -212,7 +215,7 @@ export const STEPS = {
       if (placed.length < items.length) return;
       if (placed.every((x, k) => x.i === k)) { feedback(body, true, s); sfx.ding(); body.querySelectorAll('.chip').forEach((b) => (b.disabled = true)); ctx.complete(); }
       else {
-        sfx.buzz(); feedback(body, false, s);
+        oops(ctx); feedback(body, false, s);
         body.querySelectorAll('.slot').forEach((d, k) => d.classList.toggle('bad', placed[k]?.i !== k));
       }
     };
@@ -245,7 +248,7 @@ export const STEPS = {
         body.querySelectorAll('.blank').forEach((b) => { b.disabled = true; b.classList.add('ok'); });
         feedback(body, true, s); sfx.ding(); ctx.say(parts.map((t, k) => t + (filled[k] || '')).join('')); ctx.complete();
       } else {
-        sfx.buzz();
+        oops(ctx);
         setTimeout(() => { bad.forEach((b, k) => { if (b) filled[k] = null; }); draw(); feedback(body, false, s); }, 600);
         body.querySelectorAll('.blank').forEach((b, k) => b.classList.toggle('bad', bad[k]));
       }

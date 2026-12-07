@@ -16,6 +16,7 @@ export const ACTIONS = {
   hide: '消失', show: '出現', toggle: '切換顯示', effect: '特效動作', anim: '播放去背動畫', stopAnim: '停止去背動畫',
   costume: '換造型', reset: '回到原位',
   say: '說英文', sound: '音效', message: '跳出訊息',
+  guideSay: '導覽角色說話', guideIn: '導覽角色跳出來', guideOut: '導覽角色回壁畫',
   setVar: '設定變數', addVar: '變數加減', wait: '等待', completeStep: '完成這一步',
 };
 export const SOUNDS = { ding: '叮（答對）', buzz: '嗶（答錯）', bell: '鈴鈴（輕軌）', chime: '叮咚（車站）', roar: '吼聲', stamp: '蓋章' };
@@ -57,6 +58,7 @@ export class Runtime {
     }));
   }
   rules() { return [...this.legacyRules(), ...(this.proj.rules || []), ...this.stepRules]; }
+  hasRule(event, target) { return this.rules().some((r) => r.when?.event === event && r.when.target === target); }
 
   check(conds = []) {
     return conds.every((c) => {
@@ -103,6 +105,12 @@ export class Runtime {
       case 'say': this.hooks.say?.(this.fmt(a.text), a.audio); break;
       case 'sound': sfx[a.name]?.(); break;
       case 'message': this.hooks.message?.(this.fmt(a.text)); break;
+      case 'guideIn': await this.hooks.guide?.come(); break;
+      case 'guideOut': await this.hooks.guide?.goBack(); break;
+      case 'guideSay':
+        if (this.hooks.guide?.ok) await this.hooks.guide.say({ ...a, text: this.fmt(a.text), zh: this.fmt(a.zh) });
+        else { if (a.text) this.hooks.say?.(this.fmt(a.text), a.audio); if (a.zh || a.text) this.hooks.message?.(this.fmt(a.zh || a.text)); }
+        break;
       case 'wait': await new Promise((r) => setTimeout(r, ms ?? 1000)); break;
       case 'setVar': this.setVar(a.var, a.value); break;
       case 'addVar': this.setVar(a.var, Number(this.vars[a.var] || 0) + Number(a.value || 0)); break;

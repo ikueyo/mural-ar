@@ -129,6 +129,7 @@ export function hitTest(proj, wx, wy, pad = 6, { includeHidden = false } = {}) {
 // 任務包：離線需要的所有素材檔
 export function filesOf(proj) {
   const f = ['project.json', proj.canvas.background, proj.entry?.targets];
+  f.push(proj.guide?.model);
   for (const o of proj.objects) {
     f.push(o.image, o.anim?.image, ...(o.costumes || []).map((c) => c.image));
     for (const a of o.onTap || []) f.push(a.audio);

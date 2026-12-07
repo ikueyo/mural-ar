@@ -15,7 +15,33 @@
   "targets": "scan/targets.mind",
   "targetCount": 3
  },
+ "guide": {
+  "object": "mikan",
+  "name": {
+   "zh": "貓站長",
+   "en": "Station Master Mikan"
+  },
+  "dock": "left",
+  "size": 46,
+  "leave": "ghost",
+  "returnAfter": 6,
+  "autoHint": 2,
+  "greet": {
+   "text": "Hi! I'm Station Master Mikan. Tap a pin to start!",
+   "zh": "嗨！我是貓站長，點 📍 開始冒險吧！",
+   "motion": "wave"
+  }
+ },
  "objects": [
+  {
+   "id": "mikan",
+   "image": "objects/mikan.png",
+   "label": {
+    "zh": "貓站長",
+    "en": "Station Master Mikan"
+   },
+   "idle": "breathe"
+  },
   {
    "id": "pagoda_left",
    "image": "objects/pagoda_left.png",
@@ -785,12 +811,10 @@
      "parallel": true
     },
     {
-     "do": "say",
-     "text": "Welcome to Kaohsiung! Let's go on an adventure."
-    },
-    {
-     "do": "message",
-     "text": "歡迎來到高雄！一起去冒險吧！"
+     "do": "guideSay",
+     "text": "Welcome to Kaohsiung! Let's go on an adventure.",
+     "zh": "歡迎來到高雄！一起去冒險吧！",
+     "motion": "wave"
     }
    ]
   },

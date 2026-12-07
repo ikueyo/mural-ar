@@ -1,0 +1,419 @@
+{
+ "format": "mural-levels/0",
+ "id": "boai-mural",
+ "title": {
+  "zh": "行健萬里路",
+  "en": "Kaohsiung Adventure"
+ },
+ "canvas": {
+  "width": 2400,
+  "height": 1792,
+  "background": "bg.jpg"
+ },
+ "entry": {
+  "type": "scan",
+  "targets": "scan/targets.mind",
+  "targetCount": 3
+ },
+ "objects": [
+  {
+   "id": "pagoda_left",
+   "image": "objects/pagoda_left.png",
+   "label": {
+    "zh": "龍塔",
+    "en": "pagoda"
+   },
+   "idle": "none",
+   "onTap": [
+    {
+     "do": "animate",
+     "preset": "glow"
+    },
+    {
+     "do": "say",
+     "text": "This is a pagoda."
+    }
+   ]
+  },
+  {
+   "id": "pagoda_right",
+   "image": "objects/pagoda_right.png",
+   "label": {
+    "zh": "虎塔",
+    "en": "pagoda"
+   },
+   "idle": "none",
+   "onTap": [
+    {
+     "do": "animate",
+     "preset": "glow"
+    },
+    {
+     "do": "say",
+     "text": "This is a pagoda."
+    }
+   ]
+  },
+  {
+   "id": "dragon",
+   "image": "objects/dragon.png",
+   "label": {
+    "zh": "龍",
+    "en": "dragon"
+   },
+   "idle": "breathe",
+   "onTap": [
+    {
+     "do": "animate",
+     "preset": "roar"
+    },
+    {
+     "do": "say",
+     "text": "Roar! I am a dragon."
+    }
+   ]
+  },
+  {
+   "id": "tiger",
+   "image": "objects/tiger.png",
+   "label": {
+    "zh": "老虎",
+    "en": "tiger"
+   },
+   "idle": "breathe",
+   "onTap": [
+    {
+     "do": "animate",
+     "preset": "roar"
+    },
+    {
+     "do": "say",
+     "text": "Roar! I am a tiger. I am yellow."
+    }
+   ]
+  },
+  {
+   "id": "hsr",
+   "image": "objects/hsr.png",
+   "label": {
+    "zh": "高鐵",
+    "en": "high speed rail"
+   },
+   "idle": "none",
+   "onTap": [
+    {
+     "do": "animate",
+     "preset": "drive",
+     "path": [
+      [
+       0,
+       0
+      ],
+      [
+       -160,
+       60
+      ],
+      [
+       0,
+       0
+      ]
+     ]
+    },
+    {
+     "do": "say",
+     "text": "The high speed rail is fast!"
+    }
+   ]
+  },
+  {
+   "id": "tram",
+   "image": "objects/tram.png",
+   "label": {
+    "zh": "輕軌",
+    "en": "light rail"
+   },
+   "idle": "none",
+   "onTap": [
+    {
+     "do": "animate",
+     "preset": "drive",
+     "path": [
+      [
+       0,
+       0
+      ],
+      [
+       -120,
+       40
+      ],
+      [
+       0,
+       0
+      ]
+     ]
+    },
+    {
+     "do": "sound",
+     "name": "bell"
+    },
+    {
+     "do": "say",
+     "text": "I go by light rail."
+    }
+   ]
+  },
+  {
+   "id": "bus",
+   "image": "objects/bus.png",
+   "label": {
+    "zh": "觀光巴士",
+    "en": "sightseeing bus"
+   },
+   "idle": "none",
+   "onTap": [
+    {
+     "do": "animate",
+     "preset": "bounce"
+    },
+    {
+     "do": "say",
+     "text": "The bus is red."
+    }
+   ]
+  },
+  {
+   "id": "monkey_1",
+   "image": "objects/monkey_1.png",
+   "label": {
+    "zh": "台灣獼猴",
+    "en": "monkey"
+   },
+   "idle": "wiggle",
+   "onTap": [
+    {
+     "do": "animate",
+     "preset": "bounce"
+    },
+    {
+     "do": "sound",
+     "name": "ding"
+    }
+   ]
+  },
+  {
+   "id": "monkey_2",
+   "image": "objects/monkey_2.png",
+   "label": {
+    "zh": "台灣獼猴",
+    "en": "monkey"
+   },
+   "idle": "wiggle",
+   "onTap": [
+    {
+     "do": "animate",
+     "preset": "bounce"
+    },
+    {
+     "do": "sound",
+     "name": "ding"
+    }
+   ]
+  }
+ ],
+ "landmarks": [
+  {
+   "id": "pagoda",
+   "name": {
+    "zh": "龍虎塔",
+    "en": "Dragon and Tiger Pagodas"
+   },
+   "objects": [
+    "dragon",
+    "tiger",
+    "pagoda_left",
+    "pagoda_right"
+   ],
+   "level": "lv_pagoda"
+  },
+  {
+   "id": "rail",
+   "name": {
+    "zh": "輕軌與高鐵",
+    "en": "Light Rail and High Speed Rail"
+   },
+   "objects": [
+    "tram",
+    "hsr",
+    "bus"
+   ],
+   "level": "lv_rail"
+  },
+  {
+   "id": "monkeys",
+   "name": {
+    "zh": "躲貓貓的獼猴",
+    "en": "Hide-and-Seek Monkeys"
+   },
+   "objects": [
+    "monkey_1",
+    "monkey_2"
+   ],
+   "level": "lv_monkeys",
+   "marker": [
+    880,
+    790
+   ]
+  }
+ ],
+ "levels": [
+  {
+   "id": "lv_pagoda",
+   "landmark": "pagoda",
+   "title": {
+    "zh": "龍虎塔的吼聲",
+    "en": "Roar at the Pagodas"
+   },
+   "unlock": [],
+   "reward": {
+    "stamp": true,
+    "word": "dragon"
+   },
+   "steps": [
+    {
+     "type": "explore",
+     "prompt": "點點看龍和老虎，聽牠們說什麼。",
+     "require": [
+      "dragon",
+      "tiger"
+     ]
+    },
+    {
+     "type": "choice",
+     "prompt": "The tiger is ____.",
+     "options": [
+      "blue",
+      "pink",
+      "yellow"
+     ],
+     "answer": "yellow",
+     "feedback": {
+      "right": "Yes! The tiger is yellow.",
+      "wrong": "再看一次老虎的顏色。"
+     }
+    },
+    {
+     "type": "wall",
+     "prompt": "走到壁畫前：龍虎塔一共有幾層屋簷？（只數其中一座塔）",
+     "input": "number",
+     "answer": null,
+     "hint": "從塔頂往下數。",
+     "note": "answer 要等實拍電子檔確認後再填"
+    },
+    {
+     "type": "speak",
+     "prompt": "朗讀員請唸：",
+     "text": "Look! A dragon and a tiger."
+    }
+   ]
+  },
+  {
+   "id": "lv_rail",
+   "landmark": "rail",
+   "title": {
+    "zh": "搭車去旅行",
+    "en": "Let's Take a Ride"
+   },
+   "unlock": [],
+   "reward": {
+    "stamp": true,
+    "word": "light rail"
+   },
+   "steps": [
+    {
+     "type": "explore",
+     "prompt": "點點看三種交通工具。",
+     "require": [
+      "tram",
+      "hsr",
+      "bus"
+     ]
+    },
+    {
+     "type": "drag",
+     "prompt": "把交通工具拖到正確的英文名稱上。",
+     "pairs": [
+      [
+       "tram",
+       "light rail"
+      ],
+      [
+       "hsr",
+       "high speed rail"
+      ],
+      [
+       "bus",
+       "sightseeing bus"
+      ]
+     ]
+    },
+    {
+     "type": "wall",
+     "prompt": "走到壁畫前：觀光巴士是什麼顏色？",
+     "input": "choice",
+     "options": [
+      "red",
+      "green",
+      "blue"
+     ],
+     "answer": "red"
+    },
+    {
+     "type": "speak",
+     "prompt": "朗讀員請唸：",
+     "text": "I go by light rail."
+    }
+   ]
+  },
+  {
+   "id": "lv_monkeys",
+   "landmark": "monkeys",
+   "title": {
+    "zh": "找找台灣獼猴",
+    "en": "Find the Monkeys"
+   },
+   "unlock": [
+    "lv_pagoda",
+    "lv_rail"
+   ],
+   "reward": {
+    "stamp": true,
+    "word": "Kaohsiung"
+   },
+   "steps": [
+    {
+     "type": "wall",
+     "prompt": "壁畫裡藏了好幾隻台灣獼猴。走到壁畫前數一數，一共有幾隻？",
+     "input": "number",
+     "answer": 5,
+     "hint": "看看樹叢、鐵道和高雄熊旁邊。",
+     "note": "數量要用實拍電子檔再確認"
+    },
+    {
+     "type": "choice",
+     "prompt": "How many monkeys? There are ____ monkeys.",
+     "options": [
+      "three",
+      "five",
+      "seven"
+     ],
+     "answer": "five"
+    },
+    {
+     "type": "speak",
+     "prompt": "朗讀員請唸：",
+     "text": "There are five monkeys."
+    }
+   ]
+  }
+ ]
+}

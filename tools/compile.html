@@ -3,7 +3,7 @@
 import { Compiler } from '../vendor/mindar-image.prod.js';
 window.compileTargets = async (names) => {
   const imgs = await Promise.all(names.map(n => new Promise((ok, err) => {
-    const im = new Image(); im.onload = () => ok(im); im.onerror = err; im.src = `../assets/targets/${n}.png`;
+    const im = new Image(); im.onload = () => ok(im); im.onerror = err; im.src = `../projects/boai/scan/${n}.png`;
   })));
   const c = new Compiler();
   await c.compileImageTargets(imgs, p => console.log('progress', p.toFixed(0)));

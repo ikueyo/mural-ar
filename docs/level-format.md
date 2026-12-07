@@ -7,10 +7,10 @@
 ```
 project/
   project.json          ← 全部設定都在這裡
-  bg.png                ← 乾淨的背景圖
+  bg.jpg                ← 乾淨的背景圖（JPG 或 PNG 都可以）
   objects/*.png         ← 物件：和背景同尺寸的透明 PNG，物件留在原位
   audio/*.mp3           ← 選用：真人錄音，沒有就用 iPad 內建語音
-  targets.mind          ← 掃描進入用的辨識檔
+  scan/targets.mind     ← 掃描進入用的辨識檔（scan/*.png 是辨識圖）
 ```
 
 ## project.json 的五個區塊
@@ -21,7 +21,7 @@ project/
 | `objects` | 數位壁畫上每個可互動的物件：圖檔、中英名稱、平常的小動作、點下去的反應 |
 | `landmarks` | 把物件分組成地標，是開放地圖上可以選的「站」 |
 | `levels` | 每個地標的關卡，由一連串「步驟」組成 |
-| `entry` | 進入方式（v0：掃描壁畫一次就進入） |
+| `entry` | 進入方式（v0：掃描壁畫一次就進入）：`targets` 辨識檔、`targetCount` 辨識圖張數 |
 
 ## 物件 objects
 
@@ -53,6 +53,8 @@ project/
 
 點地標時，畫面會自動放大到這些物件所在的範圍，接著開始關卡。
 
+- `marker`（選用）：`[x, y]` 像素座標，自訂地圖上標記的位置；沒寫就放在物件範圍的正上方。
+
 ## 關卡 levels
 
 ```json
@@ -80,7 +82,7 @@ project/
 
 ## 完整範例
 
-見 `levels/boai.example.json`：龍虎塔、輕軌、找獼猴三關。
+見 `projects/boai/project.json`：龍虎塔、輕軌、找獼猴三關。
 
 ## 刻意不做的（v0）
 

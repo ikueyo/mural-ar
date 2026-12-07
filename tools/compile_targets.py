@@ -1,4 +1,4 @@
-"""用 headless Chrome 跑 MindAR 編譯器，產生 assets/targets/targets.mind。
+"""用 headless Chrome 跑 MindAR 編譯器，產生 projects/boai/scan/targets.mind。
 順序即 targetIndex：0=station 1=pagoda 2=tram（要和 js/stops.js 一致）"""
 import subprocess, time, sys, os
 from playwright.sync_api import sync_playwright
@@ -14,7 +14,7 @@ try:
         pg.goto('http://localhost:8765/tools/compile.html')
         pg.wait_for_function('window.ready === true')
         data = pg.evaluate('names => compileTargets(names)', NAMES)
-        open(os.path.join(root, 'assets/targets/targets.mind'), 'wb').write(bytes(data))
+        open(os.path.join(root, 'projects/boai/scan/targets.mind'), 'wb').write(bytes(data))
         print('targets.mind', len(data), 'bytes')
         b.close()
 finally:

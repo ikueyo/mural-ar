@@ -1,93 +1,71 @@
-# 行健萬里路｜壁畫 AR 任務（原型）
+# 行健萬里路｜壁畫互動學習網站
 
-博愛國小英語彈性課程「行健萬里路」使用的壁畫 AR 互動教材。
-學生分組拿 iPad 掃描穿堂的高雄地標交通壁畫，讓畫面動起來，再依序完成「聽、唸、答」三個步驟並集章。
+博愛國小英語彈性課程「行健萬里路」的互動教材。
+學生先掃描穿堂的高雄地標交通壁畫進入網站，接著在平板上的「數位壁畫」選地標闖關；
+有些題目一定要走到真實壁畫前觀察才答得出來。平板大部分時間放在桌上操作，不必一直舉著。
 
-- 技術：MindAR.js（圖像辨識）+ Three.js，靜態網站放在 GitHub Pages
-- 離線：教室有網路時先按「下載任務包」，到穿堂就能完全離線使用
-- 資料：組別進度和錄音都只存在該台 iPad 的 IndexedDB 裡，沒有後端
+- 純靜態網站（GitHub Pages），可離線使用的 PWA
+- 進度與錄音只存在該台 iPad（IndexedDB），沒有後端
+- 關卡內容全部寫在 `projects/boai/project.json`，格式說明見 [`docs/level-format.md`](docs/level-format.md)
 
-## 原型範圍
+## 上課流程
 
-| 站 | 動畫 | 驗證項目 |
+1. 在教室連網，Safari 打開網址 → 分享 → **加入主畫面**
+2. 選組別 →「① 下載任務包」→ 看到 ✅
+3. 到穿堂（可以沒網路）→「② 掃描壁畫，進入任務」→ 對準壁畫
+4. 在數位壁畫上點 📍 選地標闖關；也可以先點畫裡的東西玩（會動、會說英文）
+5. 每關由幾個步驟組成：點點看、單選、**到牆前觀察**、拖拉英文單字到物件上、朗讀錄音
+6. 過關蓋章並拿到一個英文單字；「集章 📖」給老師看進度、播放錄音
+
+老師測試時，首頁可以按「略過掃描」直接進入。
+
+## 目前內容（測試版）
+
+| 地標 | 關卡 | 步驟 |
 |---|---|---|
-| 高雄車站 | 屋頂浮起並波動、站徽飛出旋轉 | 2.5D 切層與視差 |
-| 高雄輕軌 | 列車跳出牆面往前開，再倒回原位 | 跨出辨識範圍的動畫 + 補洞 |
-| 龍虎塔 | Blender 2.5D 骨架動畫：龍抬頭張嘴、龍身起伏，虎頭前探、下顎張開 | glTF 模型＋分層視差 |
+| 龍虎塔 | 龍虎塔的吼聲 | 點龍和虎 → The tiger is ___ → 到牆前數屋簷 → 朗讀 |
+| 輕軌與高鐵 | 搭車去旅行 | 點三種交通工具 → 拖英文名稱到車上 → 到牆前看巴士顏色 → 朗讀 |
+| 躲貓貓的獼猴 | 找找台灣獼猴（前兩關完成才解鎖） | 到牆前數獼猴 → How many monkeys? → 朗讀 |
 
-英文台詞與題目在 `js/stops.js`，都是暫定內容，等課程計畫確定後再替換。
+**素材是測試用的**：用 Gemini 重繪圖自動切出來，背景補洞處會糊，細節也和真實牆面不同。
+正式版請換成老師自己去背的素材（規格見下）。部分「到牆前觀察」的答案還沒設定，要等正式素材確認。
 
-## 上課流程（iPad）
+## 換上正式素材
 
-1. 在教室連上網路，用 Safari 打開網址，**分享 → 加入主畫面**（加入主畫面後，快取不會被 Safari 自動清掉）
-2. 選組別 → 按「① 下載任務包」→ 看到 ✅
-3. 到穿堂（可以沒有網路）→「② 刷卡上車」→「開始掃描壁畫」
-4. 對準地標 → 看動畫 → 站長說話 → 朗讀員錄音 → 記錄員答題 → 蓋章
-5. 結束後按「集章總覽」給老師看，也能播放各站錄音
+放進 `projects/boai/`：
 
-各組會從不同站出發（第 1 組從車站、第 2 組從輕軌、第 3 組從龍虎塔，依此類推），避免全擠在同一個地方。
+- `bg.jpg`（或 png）：乾淨的背景圖
+- `objects/*.png`：每個物件一張，**和背景同尺寸的透明 PNG，物件留在原位**，其他地方全透明。
+  播放器會自動裁掉透明邊，並用透明度判斷點擊範圍
+- 在 `project.json` 的 `objects` 列出每個物件（順序 = 前後疊放順序，越後面越上層），
+  再到 `landmarks`、`levels` 設定地標和關卡
 
-## 桌面測試
+改了任何程式或素材，把 `js/app.js` 和 `sw.js` 裡的 `CACHE` 版本號一起加 1，iPad 才會重新下載任務包。
 
-壁畫還沒完成前，用電腦打開 `targets.html`，拿 iPad 對著螢幕上的辨識圖掃描即可。
+## 掃描進入用的辨識圖
 
-## 壁畫完成後更新素材
-
-```bash
-npm install                      # 取得 mind-ar、three（只有更新 vendor/ 時需要）
-cp 你的正射照片.jpg tools/mural.jpg
-# 打開 tools/make_layers.py，依新照片修改 BOXES（原圖像素座標）
-npm run layers                   # 重新裁切辨識圖與動畫切層
-npm run targets                  # 用 headless Chrome 重新編譯 assets/targets/targets.mind
-```
-
-切層的多邊形和橢圓座標都是「裁切圖的相對比例」，換照片時通常只要改 `BOXES`。
-`tools/compile_targets.py` 需要 Python Playwright 和 Chrome。
-
-**每次改完素材**，都要把 `app.js` 和 `sw.js` 裡的 `CACHE` 版本號一起加 1（例如 `mural-ar-v2`），iPad 才會重新下載任務包。
-
-## 龍虎塔的 Blender 流程（tools/blender/）
-
-龍虎塔用 Blender 做成 2.5D 紙劇場：把壁畫切成背景、雙塔、龍身、龍頭、下顎、口腔等圖層，
-依深度前後排開，頭和下顎用樞紐做動作，龍身和虎身用形狀鍵做呼吸起伏，最後匯出 `assets/models/pagoda.glb`，
-在 iPad 上由 Three.js 即時播放（AnimationMixer）。
+`projects/boai/scan/` 放辨識圖（`station.png`、`pagoda.png`、`tram.png`），用以下指令編譯成 `targets.mind`：
 
 ```bash
-# 1. 切圖層（在雲端或任何有 Python + OpenCV 的電腦）
-python3 tools/blender/make_pagoda_layers.py 壁畫照片.jpg 輸出資料夾
-# 2. 把輸出資料夾放到 Documents/mural-ar-blender/pagoda/，在 Blender 執行 build_pagoda.py
-#    （會建立 PagodaAR 場景、存成 pagoda.blend、匯出 pagoda.glb）
-# 3. pagoda.glb → assets/models/；target_pagoda.png → assets/targets/pagoda.png；npm run targets
+npm install            # 只有第一次需要
+npm run targets        # 需要 Python Playwright + Chrome
 ```
 
-在 Blender 裡可以直接調整關鍵影格（例如吼叫時間、張嘴幅度），改完重新匯出 glb 即可。
-`build_pagoda.py` 開頭的 `DEPTH_SCALE` 控制整體立體感。
-
-> 目前龍虎塔用的是 Gemini 重繪的壁畫圖，跟真實牆面細節不同，**到現場會辨識不到**；
-> 拿到牆面實拍照片後，要用 `make_pagoda_layers.py` 重新切層（依新照片修改 BOX 和多邊形座標）。
-
-## 換成真人錄音
-
-把 mp3 放到 `assets/audio/station.mp3`、`tram.mp3`、`pagoda.mp3`，並加進 `app.js` 的 `PACK` 清單。
-有音檔時就播放音檔，沒有就用 iPad 內建的英文語音（離線也能用）。
+辨識圖要用**牆面實拍照片**裁切，才辨識得到真實壁畫。電腦打開 `targets.html` 可以顯示辨識圖，做桌面測試。
 
 ## 檔案結構
 
 ```
-index.html / style.css / app.js   主程式（畫面、AR、錄音、測驗、集章）
-js/stops.js                        站點資料與英文內容
-js/scenes.js                       各站 Three.js 動畫
-js/sfx.js                          合成音效與語音
-js/db.js                           IndexedDB
-sw.js                              離線快取
-assets/targets/                    辨識圖與 targets.mind
-assets/layers/                     動畫切層
-tools/                             切層、編譯辨識檔的工具
-vendor/                            MindAR 1.2.5、Three.js 0.160（離線用，不走 CDN）
+index.html / style.css       畫面
+js/app.js                    流程：首頁、掃描、地圖、關卡、集章、任務包
+js/project.js                讀 project.json、裁切透明邊、點擊判定
+js/mural.js                  數位壁畫：縮放拖曳、點擊、地標標記、預設動畫
+js/steps.js                  五種步驟
+js/scan.js                   掃描進入（MindAR）
+js/db.js / js/sfx.js         IndexedDB、音效與語音
+projects/boai/               這面壁畫的內容與素材
+docs/level-format.md         關卡資料格式
+tools/                       辨識檔編譯、測試素材切割
 ```
 
-## 已知限制
-
-- 現在的辨識圖和切層是用壁畫施工中的照片做的，解析度偏低，正式版要換成完成後的高解析照片
-- 需要 iPadOS 16.4 以上（import map 支援）
-- 不做自動語音辨識（iPad Safari 的語音辨識要連網）
+AR 疊圖版的原型保留在 git 歷史紀錄中（commit `dae1fa4` 之前）。

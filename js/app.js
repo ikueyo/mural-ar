@@ -1,0 +1,233 @@
+import { loadProject, projectFiles } from './project.js';
+import { Mural, presetAnimation } from './mural.js';
+import { STEPS } from './steps.js';
+import * as db from './db.js';
+import * as sfx from './sfx.js';
+
+// 版本號要和 sw.js 一致；改了程式或素材就兩邊一起 +1
+const CACHE = 'mural-play-v2';
+const GROUPS = 8;
+const CORE = [
+  './', 'index.html', 'style.css', 'manifest.webmanifest', 'targets.html',
+  'js/app.js', 'js/project.js', 'js/mural.js', 'js/steps.js', 'js/db.js', 'js/sfx.js', 'js/scan.js',
+  'vendor/three.module.js', 'vendor/addons/renderers/CSS3DRenderer.js',
+  'vendor/mindar-image-three.prod.js', 'vendor/controller-mGt1s8dJ.js', 'vendor/ui-fBadYuor.js',
+  'icons/icon-180.png', 'icons/icon-512.png',
+];
+
+const $ = (s) => document.querySelector(s);
+const state = { group: null, progress: { levels: {} }, proj: null, mural: null, level: null };
+
+function show(id) {
+  document.querySelectorAll('.screen').forEach((s) => s.classList.toggle('active', s.id === id));
+  if (id === 'summary') renderSummary();
+}
+document.querySelectorAll('[data-go]').forEach((b) => b.addEventListener('click', () => show(b.dataset.go)));
+function toast(t, ms = 2200) { const el = $('#toast'); el.textContent = t; el.classList.add('on'); clearTimeout(toast._t); toast._t = setTimeout(() => el.classList.remove('on'), ms); }
+function confirmBox(msg) {
+  return new Promise((ok) => {
+    $('#modalMsg').textContent = msg; $('#modal').classList.remove('hidden');
+    const done = (v) => { $('#modal').classList.add('hidden'); ok(v); };
+    $('#modalYes').onclick = () => done(true); $('#modalNo').onclick = () => done(false);
+  });
+}
+const saveProgress = () => db.set('progress:' + state.group, state.progress);
+const say = (text, audio) => sfx.say(text, audio ? state.proj.dir + audio : null);
+
+// ---------- 首頁 ----------
+const pick = $('#groupPick');
+for (let i = 1; i <= GROUPS; i++) {
+  const b = document.createElement('button'); b.textContent = i;
+  b.onclick = async () => {
+    pick.querySelectorAll('button').forEach((x) => x.classList.toggle('on', x === b));
+    state.group = String(i); localStorage.setItem('group', state.group);
+    state.progress = (await db.get('progress:' + state.group)) || { levels: {} };
+    updateGo();
+  };
+  pick.appendChild(b);
+}
+async function packFiles() { return [...CORE, ...(await projectFiles())]; }
+async function packReady() {
+  if (!('caches' in window)) return false;
+  try {
+    const c = await caches.open(CACHE);
+    for (const u of await packFiles()) if (!(await c.match(u))) return false;
+    return true;
+  } catch { return false; }
+}
+function updateGo() { $('#goBtn').disabled = !(state.group && state.ready); $('#skipScan').classList.toggle('hidden', !(state.group && state.ready)); }
+
+$('#packBtn').onclick = async () => {
+  const btn = $('#packBtn'), bar = $('#packBar'), msg = $('#packMsg');
+  btn.disabled = true;
+  try {
+    const files = await packFiles(), c = await caches.open(CACHE);
+    let n = 0;
+    for (const u of files) {
+      const r = await fetch(u, { cache: 'reload' });
+      if (!r.ok) throw new Error(u + ' ' + r.status);
+      await c.put(u, r);
+      bar.style.width = (++n / files.length) * 100 + '%'; msg.textContent = `下載中 ${n}/${files.length}`;
+    }
+    await navigator.storage?.persist?.();
+    state.ready = true; msg.textContent = '✅ 任務包已下載，可以離線使用了！';
+  } catch (e) { msg.textContent = '下載失敗，請確認網路後再試（' + e.message + '）'; }
+  finally { btn.disabled = false; updateGo(); }
+};
+
+// ---------- 掃描進入 ----------
+$('#goBtn').onclick = async () => {
+  sfx.unlockAudio(); sfx.primeSpeech();
+  if (sessionStorage.getItem('entered') === state.group) return enterMural();
+  show('scan'); $('#scanStatus').textContent = '啟動相機中…';
+  const { startScan } = await import('./scan.js');
+  try {
+    await startScan($('#scanView'), state.proj?.entry || (await (await fetch('projects/boai/project.json')).json()).entry,
+      () => { sfx.stamp(); $('#scanStatus').textContent = '✅ 找到壁畫了！'; setTimeout(enterMural, 900); },
+      (t) => ($('#scanStatus').textContent = t));
+  } catch (e) { $('#scanStatus').textContent = '相機無法啟動：' + (e.message || e); }
+};
+$('#scanBack').onclick = async () => { (await import('./scan.js')).stopScan(); show('home'); };
+$('#skipScan').onclick = () => { sfx.unlockAudio(); sfx.primeSpeech(); enterMural(); };
+
+async function enterMural() {
+  (await import('./scan.js')).stopScan?.();
+  sessionStorage.setItem('entered', state.group);
+  show('play');
+  $('#playGroup').textContent = `第 ${state.group} 組`;
+  if (!state.mural) {
+    $('#loading').classList.remove('hidden');
+    state.proj = await loadProject((k) => ($('#loadBar').style.width = k * 100 + '%'));
+    state.mural = new Mural($('#muralView'), state.proj, { onTapObject, onTapEmpty: () => {} });
+    $('#loading').classList.add('hidden');
+  }
+  state.mural.fitAll(false);
+  refreshMarkers();
+  updateRouteHint();
+}
+
+// ---------- 地圖 ----------
+function levelState(lv) {
+  if (state.progress.levels[lv.id]) return 'done';
+  return lv.unlock.every((id) => state.progress.levels[id]) ? 'open' : 'locked';
+}
+function refreshMarkers() {
+  const p = state.proj;
+  state.mural.setMarkers(p.landmarks.map((lm) => {
+    const lv = p.levelById[lm.level];
+    return { landmark: lm, state: levelState(lv), onClick: () => openLevel(lv) };
+  }));
+}
+function updateRouteHint() {
+  const p = state.proj, done = p.levels.filter((l) => state.progress.levels[l.id]).length;
+  $('#mapHint').textContent = done === p.levels.length ? '🎉 全部完成！按「集章」給老師看。'
+    : `已完成 ${done} / ${p.levels.length} 關｜點 📍 開始闖關，也可以先點畫裡的東西玩玩看`;
+}
+
+function runTap(o) {
+  for (const a of o.onTap || []) {
+    if (a.do === 'animate') presetAnimation(o, a.preset, a);
+    if (a.do === 'say') say(a.text, a.audio);
+    if (a.do === 'sound') sfx[a.name]?.();
+    if (a.do === 'card') toast(a.text || o.label?.zh);
+  }
+}
+function onTapObject(o) {
+  runTap(o);
+  if (state.level) { state.ctx?.onObjectTap?.(o); return; }
+  // 地圖模式：顯示名稱
+  toast(`${o.label?.zh || ''}  ${o.label?.en || ''}`, 1500);
+}
+
+// ---------- 關卡 ----------
+async function openLevel(lv) {
+  const st = levelState(lv);
+  if (st === 'locked') {
+    const need = lv.unlock.filter((id) => !state.progress.levels[id]).map((id) => state.proj.levelById[id].title.zh);
+    return toast(`🔒 先完成：${need.join('、')}`);
+  }
+  state.level = lv; state.stepIndex = 0;
+  const lm = state.proj.landmarkById[lv.landmark];
+  $('#panel').classList.remove('hidden');
+  $('#pTitle').textContent = lv.title.zh; $('#pSub').textContent = lv.title.en;
+  const landscape = innerWidth > innerHeight;
+  state.mural.inset = landscape ? { right: $('#panel').offsetWidth + 24, bottom: 0 } : { right: 0, bottom: $('#panel').offsetHeight + 24 };
+  state.mural.showMarkers(false); $('#mapHint').classList.add('hidden');
+  await state.mural.zoomToBox(lm.bbox);
+  renderStep();
+}
+function renderStep() {
+  const lv = state.level, s = lv.steps[state.stepIndex];
+  state.ctx?.cleanup?.();
+  $('#pDots').innerHTML = lv.steps.map((_, i) => `<i class="${i < state.stepIndex ? 'done' : i === state.stepIndex ? 'now' : ''}"></i>`).join('');
+  const next = $('#pNext');
+  next.disabled = true; next.textContent = state.stepIndex === lv.steps.length - 1 ? '完成這一關 ✓' : '下一步 →';
+  const ctx = state.ctx = {
+    proj: state.proj, mural: state.mural, say,
+    recKey: `${state.group}:${lv.id}:${state.stepIndex}`,
+    complete: () => { next.disabled = false; next.classList.add('pulse'); },
+  };
+  next.classList.remove('pulse');
+  const body = $('#pBody'); body.innerHTML = '';
+  (STEPS[s.type] || ((_, b) => { b.textContent = '未知的步驟類型：' + s.type; ctx.complete(); }))(s, body, ctx);
+  body.scrollTop = 0;
+}
+$('#pNext').onclick = () => {
+  if (state.stepIndex < state.level.steps.length - 1) { state.stepIndex++; renderStep(); }
+  else finishLevel();
+};
+$('#pClose').onclick = () => closeLevel();
+async function finishLevel() {
+  const lv = state.level;
+  state.progress.levels[lv.id] = new Date().toISOString();
+  await saveProgress();
+  $('#stampName').textContent = lv.title.zh;
+  $('#stampWord').textContent = lv.reward?.word ? `🎁 ${lv.reward.word}` : '';
+  $('#stampFx').classList.remove('hidden'); sfx.stamp();
+  setTimeout(() => { $('#stampFx').classList.add('hidden'); closeLevel(); }, 2200);
+}
+function closeLevel() {
+  state.ctx?.cleanup?.(); state.ctx = null; state.level = null;
+  state.mural.highlight([]);
+  $('#panel').classList.add('hidden');
+  state.mural.inset = { right: 0, bottom: 0 };
+  state.mural.showMarkers(true); $('#mapHint').classList.remove('hidden');
+  state.mural.fitAll();
+  refreshMarkers(); updateRouteHint();
+}
+
+// ---------- 集章總覽 ----------
+async function renderSummary() {
+  const p = state.proj || await loadProject();
+  state.proj ??= p;
+  const done = p.levels.filter((l) => state.progress.levels[l.id]).length;
+  $('#sumTitle').textContent = `第 ${state.group} 組：${done} / ${p.levels.length} 關`;
+  const words = p.levels.filter((l) => state.progress.levels[l.id] && l.reward?.word).map((l) => l.reward.word);
+  $('#sumWords').textContent = words.length ? `收集到的單字：${words.join('、')}` : '';
+  const rows = await Promise.all(p.levels.map(async (lv) => {
+    const t = state.progress.levels[lv.id];
+    const recs = [];
+    for (let i = 0; i < lv.steps.length; i++) if (lv.steps[i].type === 'speak' && await db.getRec(`${state.group}:${lv.id}:${i}`)) recs.push(i);
+    return `<div class="sum-item ${t ? 'done' : ''}"><div class="mini">${t ? '完成' : '未完'}</div>
+      <div class="info"><b>${lv.title.zh}</b><br><small>${lv.title.en}${t ? '・' + new Date(t).toLocaleTimeString('zh-TW', { hour: '2-digit', minute: '2-digit' }) : ''}</small></div>
+      ${recs.map((i) => `<button class="btn small" data-rec="${lv.id}:${i}">▶ 錄音</button>`).join('')}</div>`;
+  }));
+  $('#sumList').innerHTML = rows.join('');
+  $('#sumList').querySelectorAll('[data-rec]').forEach((b) => (b.onclick = async () => {
+    const blob = await db.getRec(`${state.group}:${b.dataset.rec}`); if (blob) new Audio(URL.createObjectURL(blob)).play();
+  }));
+}
+$('#resetBtn').onclick = async () => {
+  if (!(await confirmBox(`確定清除第 ${state.group} 組的闖關紀錄和錄音？`))) return;
+  await db.clearGroup(state.group); state.progress = { levels: {} }; renderSummary(); if (state.mural) { refreshMarkers(); updateRouteHint(); }
+};
+
+// ---------- 啟動 ----------
+(async () => {
+  if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js').catch(() => {});
+  state.ready = await packReady();
+  if (state.ready) { $('#packBar').style.width = '100%'; $('#packMsg').textContent = '✅ 任務包已在這台 iPad 上，可以離線使用。'; }
+  const g = localStorage.getItem('group');
+  if (g) pick.children[Number(g) - 1]?.click();
+  updateGo();
+})();

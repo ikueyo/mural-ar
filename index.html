@@ -5,9 +5,9 @@
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, user-scalable=no">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="mobile-web-app-capable" content="yes">
-<meta name="apple-mobile-web-app-title" content="壁畫AR">
+<meta name="apple-mobile-web-app-title" content="行健萬里路">
 <meta name="theme-color" content="#1b2440">
-<title>行健萬里路｜壁畫 AR 任務</title>
+<title>行健萬里路｜壁畫互動學習</title>
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="apple-touch-icon" href="icons/icon-180.png">
 <link rel="stylesheet" href="style.css">
@@ -17,97 +17,69 @@
 </head>
 <body>
 
-<!-- 1. 首頁：輸入組別、下載任務包 -->
+<!-- 首頁 -->
 <section id="home" class="screen active">
   <div class="ticket">
     <div class="ticket-top">
       <span class="badge">KAOHSIUNG</span>
       <h1>行健萬里路</h1>
-      <p class="sub">壁畫 AR 任務・Mural Adventure</p>
+      <p class="sub">壁畫互動學習・Mural Adventure</p>
     </div>
     <div class="ticket-body">
-      <label for="group">組別 Group</label>
+      <label>組別 Group</label>
       <div class="group-pick" id="groupPick"></div>
       <button id="packBtn" class="btn">① 下載任務包</button>
       <div class="bar"><div id="packBar"></div></div>
       <p id="packMsg" class="msg">請在有網路的教室先下載，到穿堂就能離線使用。</p>
-      <button id="goBtn" class="btn primary" disabled>② 刷卡上車 →</button>
+      <button id="goBtn" class="btn primary" disabled>② 掃描壁畫，進入任務 →</button>
+      <button id="skipScan" class="link small hidden">老師測試：略過掃描</button>
     </div>
-    <div class="ticket-foot">
-      <a href="targets.html">桌面測試用：顯示辨識圖</a>
-    </div>
+    <div class="ticket-foot"><a href="targets.html">桌面測試用：顯示掃描用的圖</a></div>
   </div>
 </section>
 
-<!-- 2. 路線圖 -->
-<section id="map" class="screen">
-  <header class="top">
-    <button class="link" data-go="home">← 首頁</button>
-    <strong id="mapGroup"></strong>
-    <button class="link" data-go="summary">集章總覽</button>
-  </header>
-  <h2>今日路線 Route</h2>
-  <p class="msg" id="startHint"></p>
-  <ol id="route" class="route"></ol>
-  <button id="scanBtn" class="btn primary big">📷 開始掃描壁畫</button>
-  <p class="msg small">分工：掃描員拿 iPad・導航員找地標・朗讀員唸英文・記錄員確認答案</p>
+<!-- 掃描進入 -->
+<section id="scan" class="screen">
+  <div id="scanView"></div>
+  <header class="top overlay"><button class="link light" id="scanBack">← 返回</button><span id="scanStatus" class="pill">啟動相機中…</span></header>
+  <div class="scan-hint"><div class="frame"></div><p>對準壁畫，掃到就能進入</p></div>
 </section>
 
-<!-- 3. AR -->
-<section id="ar" class="screen">
-  <div id="arContainer"></div>
+<!-- 數位壁畫 + 關卡 -->
+<section id="play" class="screen">
+  <div id="muralView"></div>
   <header class="top overlay">
-    <button class="link light" id="arBack">← 路線圖</button>
-    <span id="arStatus">啟動相機中…</span>
+    <strong id="playGroup" class="pill"></strong>
+    <span id="mapHint" class="pill hint-pill"></span>
+    <button class="link light pill" data-go="summary">集章 📖</button>
   </header>
-  <div id="scanHint" class="scan-hint">
-    <div class="frame"></div>
-    <p>把 iPad 對準壁畫上的地標</p>
-  </div>
-  <div id="panel" class="panel hidden">
+  <div id="loading" class="loading hidden"><p>載入壁畫中…</p><div class="bar"><div id="loadBar"></div></div></div>
+
+  <aside id="panel" class="panel hidden">
     <div class="panel-head">
-      <div><small id="pRide"></small><h3 id="pTitle"></h3></div>
-      <button class="link" id="pReplay">↻ 再看一次</button>
+      <div><h3 id="pTitle"></h3><small id="pSub"></small></div>
+      <button class="link" id="pClose" aria-label="離開關卡">✕</button>
     </div>
-    <div id="step1" class="step">
-      <p class="speaker">🚉 Station Master Mikan says:</p>
-      <p class="say" id="pSpeak"></p>
-      <button class="btn" id="pListen">🔊 再聽一次</button>
-      <button class="btn primary" id="toStep2">朗讀員上場 →</button>
-    </div>
-    <div id="step2" class="step hidden">
-      <p class="speaker">🎙 朗讀員請大聲唸：</p>
-      <p class="say big" id="pRead"></p>
-      <div class="row">
-        <button class="btn rec" id="recBtn">● 錄音</button>
-        <button class="btn" id="playBtn" disabled>▶ 播放</button>
-      </div>
-      <p class="msg small" id="recMsg">錄音只存在這台 iPad。</p>
-      <button class="btn primary" id="toStep3">去答題 →</button>
-    </div>
-    <div id="step3" class="step hidden">
-      <p class="speaker">✏️ 記錄員確認答案：</p>
-      <p class="say" id="pQuiz"></p>
-      <div class="options" id="pOptions"></div>
-    </div>
-  </div>
-  <div id="stampFx" class="stamp-fx hidden"><div class="stamp"><span id="stampName"></span><b>到站 ✓</b></div></div>
+    <div id="pDots" class="dots"></div>
+    <div id="pBody" class="panel-body"></div>
+    <button id="pNext" class="btn primary" disabled>下一步 →</button>
+  </aside>
+
+  <div id="stampFx" class="stamp-fx hidden"><div class="stamp"><span id="stampName"></span><b>過關 ✓</b><em id="stampWord"></em></div></div>
 </section>
 
-<!-- 4. 集章總覽 -->
+<!-- 集章總覽 -->
 <section id="summary" class="screen">
-  <header class="top">
-    <button class="link" data-go="map">← 路線圖</button>
-    <strong>集章總覽</strong>
-    <span></span>
-  </header>
+  <header class="top"><button class="link" data-go="play">← 回壁畫</button><strong>集章總覽</strong><span></span></header>
   <h2 id="sumTitle"></h2>
+  <p id="sumWords" class="msg"></p>
   <div id="sumList" class="sum-list"></div>
   <button class="btn danger" id="resetBtn">清除本組紀錄</button>
 </section>
 
+<div id="toast" class="toast"></div>
 <div id="modal" class="modal hidden"><div class="modal-box"><p id="modalMsg"></p><div class="row"><button class="btn" id="modalNo">取消</button><button class="btn danger" id="modalYes">確定</button></div></div></div>
 
-<script type="module" src="app.js"></script>
+<script type="module" src="js/app.js"></script>
 </body>
 </html>

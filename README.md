@@ -7,6 +7,7 @@
 - 純靜態網站（GitHub Pages），可離線使用的 PWA
 - 進度與錄音只存在該台 iPad（IndexedDB），沒有後端
 - 關卡內容全部寫在 `projects/boai/project.json`，格式說明見 [`docs/level-format.md`](docs/level-format.md)
+- 內容用 `editor.html` 編輯，不必手寫 JSON
 
 ## 上課流程
 
@@ -25,10 +26,37 @@
 |---|---|---|
 | 龍虎塔 | 龍虎塔的吼聲 | 點龍和虎 → The tiger is ___ → 到牆前數屋簷 → 朗讀 |
 | 輕軌與高鐵 | 搭車去旅行 | 點三種交通工具 → 拖英文名稱到車上 → 到牆前看巴士顏色 → 朗讀 |
-| 躲貓貓的獼猴 | 找找台灣獼猴（前兩關完成才解鎖） | 到牆前數獼猴 → How many monkeys? → 朗讀 |
+| 躲貓貓的獼猴 | 找找台灣獼猴（前兩關完成才解鎖） | 在數位壁畫上找 2 隻猴子（自訂步驟：變數判斷） → 到牆前數獼猴 → How many monkeys? → 朗讀 |
 
 **素材是測試用的**：用 Gemini 重繪圖自動切出來，背景補洞處會糊，細節也和真實牆面不同。
 正式版請換成老師自己去背的素材（規格見下）。部分「到牆前觀察」的答案還沒設定，要等正式素材確認。
+
+## 互動教材編輯器（editor.html）
+
+網址加上 `editor.html` 就是編輯器，請用**電腦版 Chrome**。上方可以切換兩種模式：
+
+- **✏️ 編輯**：在畫布上拖曳物件、用右下角圓點縮放、方向鍵微調；左側分頁管理物件、地標、關卡、變數、規則，右側編輯選到的項目。
+- **▶ 測試**：直接用目前（還沒儲存）的內容試玩，可以選擇從整面壁畫或某一關開始。
+
+規則用「**當**…**如果**…**就**…」的表單組合，例如：當點了「找到了！」按鈕，如果「分數」大於等於 3，就讓巴士往右開、播放鈴聲、完成這一步。
+動作包括移動、沿路徑移動、消失／出現、晃動與彈跳等特效、播放去背動畫、換造型、說英文、音效、設定變數、等待、完成步驟。
+畫面上的位置不用自己算座標，按「📍 在畫面上選」直接點就好；每組動作都可以按「▶ 試跑」看效果。
+
+**存檔流程**
+
+1. 第一次：`git clone` 這個 repo 到電腦上
+2. 編輯器按「📂 開啟資料夾」，選 repo 裡的 `projects/boai`
+3. 改完按「💾 儲存」（Ctrl+S），會直接寫回 `project.json` 和新匯入的圖片
+4. 用 git 推上 GitHub，學生端就更新了（記得把 `js/app.js`、`sw.js` 的 `CACHE` 版本號加 1）
+
+沒有 Chrome 的話，可以用「🌐 載入網站版本」改完再「⬇ 匯出 zip」，把 zip 內容放回 `projects/boai/`。
+
+**去背動畫**：匯入 GIF、APNG 或動態 WebP 時，編輯器會自動辨識成動畫，抓出總長度，並用第一格當作平常的靜止圖。
+去背影片要先轉成動態 WebP（iPad 不支援 WebM 透明影片）：
+
+```bash
+ffmpeg -i 動畫.webm -vcodec libwebp -lossless 0 -q:v 80 -loop 0 -an 動畫.webp
+```
 
 ## 換上正式素材
 
@@ -57,10 +85,13 @@ npm run targets        # 需要 Python Playwright + Chrome
 
 ```
 index.html / style.css       畫面
-js/app.js                    流程：首頁、掃描、地圖、關卡、集章、任務包
+js/app.js                    流程：首頁、掃描、地圖、關卡、集章、任務包、測試模式
 js/project.js                讀 project.json、裁切透明邊、點擊判定
-js/mural.js                  數位壁畫：縮放拖曳、點擊、地標標記、預設動畫
-js/steps.js                  五種步驟
+js/mural.js                  數位壁畫：縮放拖曳、點擊、物件動作、編輯模式的選取與拖曳
+js/runtime.js                互動規則引擎（當／如果／就）、變數
+js/steps.js                  六種步驟（含自訂步驟）
+editor.html / editor.css     編輯器
+js/editor/                   編輯器程式（main：檔案、畫布、清單；forms：規則與步驟表單）
 js/scan.js                   掃描進入（MindAR）
 js/db.js / js/sfx.js         IndexedDB、音效與語音
 projects/boai/               這面壁畫的內容與素材

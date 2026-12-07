@@ -1,5 +1,5 @@
 {
- "format": "mural-levels/0",
+ "format": "mural-levels/1",
  "id": "boai-mural",
  "title": {
   "zh": "行健萬里路",
@@ -23,17 +23,7 @@
     "zh": "龍塔",
     "en": "pagoda"
    },
-   "idle": "none",
-   "onTap": [
-    {
-     "do": "animate",
-     "preset": "glow"
-    },
-    {
-     "do": "say",
-     "text": "This is a pagoda."
-    }
-   ]
+   "idle": "none"
   },
   {
    "id": "pagoda_right",
@@ -42,17 +32,7 @@
     "zh": "虎塔",
     "en": "pagoda"
    },
-   "idle": "none",
-   "onTap": [
-    {
-     "do": "animate",
-     "preset": "glow"
-    },
-    {
-     "do": "say",
-     "text": "This is a pagoda."
-    }
-   ]
+   "idle": "none"
   },
   {
    "id": "dragon",
@@ -61,17 +41,7 @@
     "zh": "龍",
     "en": "dragon"
    },
-   "idle": "breathe",
-   "onTap": [
-    {
-     "do": "animate",
-     "preset": "roar"
-    },
-    {
-     "do": "say",
-     "text": "Roar! I am a dragon."
-    }
-   ]
+   "idle": "breathe"
   },
   {
    "id": "tiger",
@@ -80,17 +50,7 @@
     "zh": "老虎",
     "en": "tiger"
    },
-   "idle": "breathe",
-   "onTap": [
-    {
-     "do": "animate",
-     "preset": "roar"
-    },
-    {
-     "do": "say",
-     "text": "Roar! I am a tiger. I am yellow."
-    }
-   ]
+   "idle": "breathe"
   },
   {
    "id": "hsr",
@@ -99,31 +59,7 @@
     "zh": "高鐵",
     "en": "high speed rail"
    },
-   "idle": "none",
-   "onTap": [
-    {
-     "do": "animate",
-     "preset": "drive",
-     "path": [
-      [
-       0,
-       0
-      ],
-      [
-       -160,
-       60
-      ],
-      [
-       0,
-       0
-      ]
-     ]
-    },
-    {
-     "do": "say",
-     "text": "The high speed rail is fast!"
-    }
-   ]
+   "idle": "none"
   },
   {
    "id": "tram",
@@ -132,35 +68,7 @@
     "zh": "輕軌",
     "en": "light rail"
    },
-   "idle": "none",
-   "onTap": [
-    {
-     "do": "animate",
-     "preset": "drive",
-     "path": [
-      [
-       0,
-       0
-      ],
-      [
-       -120,
-       40
-      ],
-      [
-       0,
-       0
-      ]
-     ]
-    },
-    {
-     "do": "sound",
-     "name": "bell"
-    },
-    {
-     "do": "say",
-     "text": "I go by light rail."
-    }
-   ]
+   "idle": "none"
   },
   {
    "id": "bus",
@@ -169,17 +77,7 @@
     "zh": "觀光巴士",
     "en": "sightseeing bus"
    },
-   "idle": "none",
-   "onTap": [
-    {
-     "do": "animate",
-     "preset": "bounce"
-    },
-    {
-     "do": "say",
-     "text": "The bus is red."
-    }
-   ]
+   "idle": "none"
   },
   {
    "id": "monkey_1",
@@ -188,17 +86,7 @@
     "zh": "台灣獼猴",
     "en": "monkey"
    },
-   "idle": "wiggle",
-   "onTap": [
-    {
-     "do": "animate",
-     "preset": "bounce"
-    },
-    {
-     "do": "sound",
-     "name": "ding"
-    }
-   ]
+   "idle": "wiggle"
   },
   {
    "id": "monkey_2",
@@ -207,17 +95,27 @@
     "zh": "台灣獼猴",
     "en": "monkey"
    },
-   "idle": "wiggle",
-   "onTap": [
-    {
-     "do": "animate",
-     "preset": "bounce"
-    },
-    {
-     "do": "sound",
-     "name": "ding"
-    }
-   ]
+   "idle": "wiggle"
+  },
+  {
+   "id": "btn_mikan",
+   "kind": "button",
+   "label": {
+    "zh": "聽站長說",
+    "en": ""
+   },
+   "x": 150,
+   "y": 1080,
+   "w": 330,
+   "h": 110,
+   "visible": true,
+   "button": {
+    "text": "🔊 聽站長說",
+    "bg": "#1b2440",
+    "color": "#ffffff",
+    "size": 44,
+    "radius": 30
+   }
   }
  ],
  "landmarks": [
@@ -391,6 +289,21 @@
    },
    "steps": [
     {
+     "type": "custom",
+     "prompt": "先在平板的數位壁畫上，找到 2 隻台灣獼猴並點牠們。",
+     "icon": "🐒 ",
+     "rules": [],
+     "done": [
+      {
+       "kind": "var",
+       "var": "找到的猴子",
+       "op": ">=",
+       "value": 2
+      }
+     ],
+     "hint": "一隻在站長旁邊，一隻在左下角的樹叢。"
+    },
+    {
      "type": "wall",
      "prompt": "壁畫裡藏了好幾隻台灣獼猴。走到壁畫前數一數，一共有幾隻？",
      "input": "number",
@@ -412,6 +325,334 @@
      "type": "speak",
      "prompt": "朗讀員請唸：",
      "text": "There are five monkeys."
+    }
+   ]
+  }
+ ],
+ "variables": [
+  {
+   "name": "找到的猴子",
+   "initial": 0
+  }
+ ],
+ "rules": [
+  {
+   "name": "點「龍塔」",
+   "when": {
+    "event": "tap",
+    "target": "pagoda_left"
+   },
+   "if": [],
+   "do": [
+    {
+     "do": "effect",
+     "target": "pagoda_left",
+     "preset": "glow",
+     "parallel": true
+    },
+    {
+     "do": "say",
+     "text": "This is a pagoda."
+    }
+   ]
+  },
+  {
+   "name": "點「虎塔」",
+   "when": {
+    "event": "tap",
+    "target": "pagoda_right"
+   },
+   "if": [],
+   "do": [
+    {
+     "do": "effect",
+     "target": "pagoda_right",
+     "preset": "glow",
+     "parallel": true
+    },
+    {
+     "do": "say",
+     "text": "This is a pagoda."
+    }
+   ]
+  },
+  {
+   "name": "點「龍」",
+   "when": {
+    "event": "tap",
+    "target": "dragon"
+   },
+   "if": [],
+   "do": [
+    {
+     "do": "effect",
+     "target": "dragon",
+     "preset": "roar",
+     "parallel": true
+    },
+    {
+     "do": "say",
+     "text": "Roar! I am a dragon."
+    }
+   ]
+  },
+  {
+   "name": "點「老虎」",
+   "when": {
+    "event": "tap",
+    "target": "tiger"
+   },
+   "if": [],
+   "do": [
+    {
+     "do": "effect",
+     "target": "tiger",
+     "preset": "roar",
+     "parallel": true
+    },
+    {
+     "do": "say",
+     "text": "Roar! I am a tiger. I am yellow."
+    }
+   ]
+  },
+  {
+   "name": "點「高鐵」",
+   "when": {
+    "event": "tap",
+    "target": "hsr"
+   },
+   "if": [],
+   "do": [
+    {
+     "do": "path",
+     "target": "hsr",
+     "points": [
+      [
+       0,
+       0
+      ],
+      [
+       -160,
+       60
+      ],
+      [
+       0,
+       0
+      ]
+     ],
+     "ms": 2200,
+     "parallel": true
+    },
+    {
+     "do": "say",
+     "text": "The high speed rail is fast!"
+    }
+   ]
+  },
+  {
+   "name": "點「輕軌」",
+   "when": {
+    "event": "tap",
+    "target": "tram"
+   },
+   "if": [],
+   "do": [
+    {
+     "do": "path",
+     "target": "tram",
+     "points": [
+      [
+       0,
+       0
+      ],
+      [
+       -120,
+       40
+      ],
+      [
+       0,
+       0
+      ]
+     ],
+     "ms": 2200,
+     "parallel": true
+    },
+    {
+     "do": "sound",
+     "name": "bell"
+    },
+    {
+     "do": "say",
+     "text": "I go by light rail."
+    }
+   ]
+  },
+  {
+   "name": "點「觀光巴士」",
+   "when": {
+    "event": "tap",
+    "target": "bus"
+   },
+   "if": [],
+   "do": [
+    {
+     "do": "effect",
+     "target": "bus",
+     "preset": "bounce",
+     "parallel": true
+    },
+    {
+     "do": "say",
+     "text": "The bus is red."
+    }
+   ]
+  },
+  {
+   "name": "找到monkey_1",
+   "when": {
+    "event": "tap",
+    "target": "monkey_1"
+   },
+   "if": [
+    {
+     "kind": "taps",
+     "target": "monkey_1",
+     "op": "==",
+     "value": 1
+    }
+   ],
+   "do": [
+    {
+     "do": "effect",
+     "target": "monkey_1",
+     "preset": "bounce",
+     "parallel": true
+    },
+    {
+     "do": "sound",
+     "name": "ding"
+    },
+    {
+     "do": "addVar",
+     "var": "找到的猴子",
+     "value": 1
+    },
+    {
+     "do": "message",
+     "text": "找到一隻猴子！"
+    }
+   ]
+  },
+  {
+   "name": "monkey_1又被點",
+   "when": {
+    "event": "tap",
+    "target": "monkey_1"
+   },
+   "if": [
+    {
+     "kind": "taps",
+     "target": "monkey_1",
+     "op": ">",
+     "value": 1
+    }
+   ],
+   "do": [
+    {
+     "do": "effect",
+     "target": "monkey_1",
+     "preset": "wiggle"
+    },
+    {
+     "do": "message",
+     "text": "這隻已經找過了"
+    }
+   ]
+  },
+  {
+   "name": "找到monkey_2",
+   "when": {
+    "event": "tap",
+    "target": "monkey_2"
+   },
+   "if": [
+    {
+     "kind": "taps",
+     "target": "monkey_2",
+     "op": "==",
+     "value": 1
+    }
+   ],
+   "do": [
+    {
+     "do": "effect",
+     "target": "monkey_2",
+     "preset": "bounce",
+     "parallel": true
+    },
+    {
+     "do": "sound",
+     "name": "ding"
+    },
+    {
+     "do": "addVar",
+     "var": "找到的猴子",
+     "value": 1
+    },
+    {
+     "do": "message",
+     "text": "找到一隻猴子！"
+    }
+   ]
+  },
+  {
+   "name": "monkey_2又被點",
+   "when": {
+    "event": "tap",
+    "target": "monkey_2"
+   },
+   "if": [
+    {
+     "kind": "taps",
+     "target": "monkey_2",
+     "op": ">",
+     "value": 1
+    }
+   ],
+   "do": [
+    {
+     "do": "effect",
+     "target": "monkey_2",
+     "preset": "wiggle"
+    },
+    {
+     "do": "message",
+     "text": "這隻已經找過了"
+    }
+   ]
+  },
+  {
+   "name": "站長說歡迎",
+   "when": {
+    "event": "tap",
+    "target": "btn_mikan"
+   },
+   "if": [],
+   "do": [
+    {
+     "do": "effect",
+     "target": "btn_mikan",
+     "preset": "pulse",
+     "parallel": true
+    },
+    {
+     "do": "say",
+     "text": "Welcome to Kaohsiung! Let's go on an adventure."
+    },
+    {
+     "do": "message",
+     "text": "歡迎來到高雄！一起去冒險吧！"
     }
    ]
   }

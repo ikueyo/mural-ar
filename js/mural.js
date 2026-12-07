@@ -1,4 +1,4 @@
-// 數位壁畫：背景 + 物件，兩指縮放、單指拖曳、點擊、放大到地標
+// 數位壁畫：背景 + 物件；播放模式（縮放拖曳、點擊）與編輯模式（選取、拖曳物件、縮放物件）
 import { hitTest } from './project.js';
 
 const IDLE = {
@@ -10,94 +10,163 @@ const IDLE = {
            { transform: 'rotate(5deg)', offset: 0.86 }, { transform: 'rotate(0)', offset: 0.94 }, { transform: 'rotate(0)' }],
 };
 const IDLE_MS = { breathe: 3200, sway: 4000, float: 3000, twinkle: 2400, wiggle: 3600 };
+export const IDLE_NAMES = { none: '不動', breathe: '呼吸', sway: '搖擺', float: '漂浮', twinkle: '閃爍', wiggle: '偶爾扭一下' };
 
-export function presetAnimation(o, preset, action = {}) {
-  const el = o.inner;
-  const f = {
-    roar: [[{ transform: 'scale(1) rotate(0)' }, { transform: 'scale(0.95) rotate(2deg)', offset: 0.15 },
-             { transform: 'scale(1.28) rotate(-3deg)', offset: 0.35 }, { transform: 'scale(1.22) rotate(3deg)', offset: 0.5 },
-             { transform: 'scale(1.28) rotate(-3deg)', offset: 0.65 }, { transform: 'scale(1) rotate(0)' }], 1500],
-    bounce: [[{ transform: 'translateY(0)' }, { transform: 'translateY(-18%)', offset: 0.25 }, { transform: 'translateY(0)', offset: 0.5 },
-              { transform: 'translateY(-9%)', offset: 0.72 }, { transform: 'translateY(0)' }], 900],
-    wiggle: [[{ transform: 'rotate(0)' }, { transform: 'rotate(-8deg)' }, { transform: 'rotate(8deg)' }, { transform: 'rotate(-6deg)' },
-              { transform: 'rotate(6deg)' }, { transform: 'rotate(0)' }], 900],
-    spin: [[{ transform: 'rotateY(0)' }, { transform: 'rotateY(360deg)' }], 1100],
-    glow: [[{ filter: 'brightness(1) drop-shadow(0 0 0 #ffd54a)' }, { filter: 'brightness(1.35) drop-shadow(0 0 28px #ffd54a)', offset: 0.4 },
-            { filter: 'brightness(1) drop-shadow(0 0 0 #ffd54a)' }], 1400],
-    drive: [(action.path || [[0, 0], [-100, 0], [0, 0]]).map(([x, y]) => ({ transform: `translate(${x}px, ${y}px)` })), action.ms || 2200],
-  }[preset];
-  if (!f) return null;
-  return el.animate(f[0], { duration: f[1], easing: 'ease-in-out' });
-}
+export const EFFECTS = {
+  shake: ['晃動', [{ transform: 'translateX(0)' }, { transform: 'translateX(-4%)' }, { transform: 'translateX(4%)' }, { transform: 'translateX(-3%)' },
+                   { transform: 'translateX(3%)' }, { transform: 'translateX(0)' }], 600],
+  bounce: ['彈跳', [{ transform: 'translateY(0)' }, { transform: 'translateY(-18%)', offset: 0.25 }, { transform: 'translateY(0)', offset: 0.5 },
+                    { transform: 'translateY(-9%)', offset: 0.72 }, { transform: 'translateY(0)' }], 900],
+  wiggle: ['扭動', [{ transform: 'rotate(0)' }, { transform: 'rotate(-8deg)' }, { transform: 'rotate(8deg)' }, { transform: 'rotate(-6deg)' },
+                    { transform: 'rotate(6deg)' }, { transform: 'rotate(0)' }], 900],
+  spin: ['旋轉', [{ transform: 'rotate(0)' }, { transform: 'rotate(360deg)' }], 1000],
+  flip: ['翻轉', [{ transform: 'rotateY(0)' }, { transform: 'rotateY(360deg)' }], 1000],
+  pulse: ['放大縮小', [{ transform: 'scale(1)' }, { transform: 'scale(1.3)' }, { transform: 'scale(1)' }], 700],
+  glow: ['發光', [{ filter: 'brightness(1) drop-shadow(0 0 0 #ffd54a)' }, { filter: 'brightness(1.35) drop-shadow(0 0 28px #ffd54a)', offset: 0.4 },
+                  { filter: 'brightness(1) drop-shadow(0 0 0 #ffd54a)' }], 1400],
+  roar: ['吼叫', [{ transform: 'scale(1) rotate(0)' }, { transform: 'scale(0.95) rotate(2deg)', offset: 0.15 },
+                  { transform: 'scale(1.28) rotate(-3deg)', offset: 0.35 }, { transform: 'scale(1.22) rotate(3deg)', offset: 0.5 },
+                  { transform: 'scale(1.28) rotate(-3deg)', offset: 0.65 }, { transform: 'scale(1) rotate(0)' }], 1500],
+};
+
+const ease = (k) => (k < 0.5 ? 2 * k * k : 1 - Math.pow(-2 * k + 2, 2) / 2);
+const tween = (ms, fn) => new Promise((done) => {
+  const t0 = performance.now();
+  const step = (now) => { const k = Math.min(1, ms ? (now - t0) / ms : 1); fn(ease(k)); if (k < 1) requestAnimationFrame(step); else done(); };
+  requestAnimationFrame(step);
+});
 
 export class Mural {
-  constructor(root, proj, { onTapObject, onTapEmpty }) {
-    this.root = root; this.proj = proj;
-    this.onTapObject = onTapObject; this.onTapEmpty = onTapEmpty;
-    const { width: W, height: H } = proj.canvas;
-    this.W = W; this.H = H;
+  constructor(root, proj, opts = {}) {
+    this.root = root; this.proj = proj; this.opts = opts;
+    this.edit = !!opts.edit;
+    this.W = proj.canvas.width; this.H = proj.canvas.height;
     this.world = document.createElement('div');
-    this.world.className = 'world';
-    Object.assign(this.world.style, { width: W + 'px', height: H + 'px' });
-    const bg = proj.bgImage.cloneNode(); bg.className = 'bg'; bg.draggable = false;
-    this.world.appendChild(bg);
-    for (const o of proj.objects) {
-      const wrap = document.createElement('div');
-      wrap.className = 'obj'; wrap.dataset.id = o.id;
-      Object.assign(wrap.style, { left: o.x + 'px', top: o.y + 'px', width: o.w + 'px', height: o.h + 'px' });
-      o.canvas.className = 'obj-img';
-      wrap.appendChild(o.canvas);
-      this.world.appendChild(wrap);
-      o.wrap = wrap; o.inner = o.canvas;
-      if (o.idle && IDLE[o.idle]) {
-        wrap.animate(IDLE[o.idle], { duration: IDLE_MS[o.idle], iterations: Infinity, delay: Math.random() * 1500 });
-      }
-    }
+    this.world.className = 'world' + (this.edit ? ' editing' : '');
+    Object.assign(this.world.style, { width: this.W + 'px', height: this.H + 'px' });
+    this.bg = proj.bgImage.cloneNode(); this.bg.className = 'bg'; this.bg.draggable = false;
+    this.world.appendChild(this.bg);
+    this.layer = document.createElement('div'); this.layer.className = 'objlayer';
+    this.world.appendChild(this.layer);
+    for (const o of proj.objects) this.addObject(o);
     this.markers = document.createElement('div'); this.markers.className = 'markers';
     this.world.appendChild(this.markers);
+    if (this.edit) { this.selBox = document.createElement('div'); this.selBox.className = 'selbox hidden'; this.selBox.innerHTML = '<i class="h"></i>'; this.world.appendChild(this.selBox); }
     root.appendChild(this.world);
     this.s = 1; this.tx = 0; this.ty = 0;
     this.inset = { right: 0, bottom: 0 };
     this._bind();
-    new ResizeObserver(() => this.fitAll(false)).observe(root);
+    this._ro = new ResizeObserver(() => this.fitAll(false)); this._ro.observe(root);
   }
+  destroy() { this._ro.disconnect(); this.world.remove(); }
+  setBackground(img) { const b = img.cloneNode(); b.className = 'bg'; b.draggable = false; this.bg.replaceWith(b); this.bg = b; }
+
+  // ---------- 物件 DOM：.obj（位置）> .obj-idle（平常小動作）> .obj-fx（特效）> canvas / 動畫 / 按鈕 ----------
+  addObject(o) {
+    const el = document.createElement('div'); el.className = 'obj'; el.dataset.id = o.id;
+    const idle = document.createElement('div'); idle.className = 'obj-idle';
+    const fx = document.createElement('div'); fx.className = 'obj-fx';
+    idle.appendChild(fx); el.appendChild(idle);
+    o.el = el; o.idleEl = idle; o.fxEl = fx; o.wrap = el;
+    this.renderContent(o);
+    this.layer.appendChild(el);
+    this.place(o); this.applyIdle(o); this.applyVisible(o);
+  }
+  renderContent(o) {
+    o.fxEl.innerHTML = '';
+    if (o.kind === 'button') {
+      const b = document.createElement('div'); b.className = 'obj-btn';
+      const st = o.button || {};
+      b.textContent = st.text ?? '按鈕';
+      Object.assign(b.style, { background: st.bg || '#f08a24', color: st.color || '#fff', fontSize: (st.size || 40) + 'px', borderRadius: (st.radius ?? 24) + 'px' });
+      o.fxEl.appendChild(b);
+    } else {
+      o.canvas.className = 'obj-img';
+      o.fxEl.appendChild(o.canvas);
+    }
+  }
+  removeObject(o) { o.el?.remove(); if (this.selected === o) this.select(null); }
+  reorder() { for (const o of this.proj.objects) this.layer.appendChild(o.el); }
+  place(o) { Object.assign(o.el.style, { left: o.x + 'px', top: o.y + 'px', width: o.w + 'px', height: o.h + 'px' }); if (this.selected === o) this.updateSel(); }
+  applyIdle(o) {
+    o._idleAnim?.cancel();
+    if (o.idle && IDLE[o.idle]) o._idleAnim = o.idleEl.animate(IDLE[o.idle], { duration: IDLE_MS[o.idle], iterations: Infinity, delay: Math.random() * 1500 });
+  }
+  applyVisible(o) { o.el.classList.toggle('is-hidden', o.visible === false); }
+
+  // ---------- 動作（規則引擎呼叫） ----------
+  async moveTo(o, x, y, ms = 800) {
+    const x0 = o.x, y0 = o.y;
+    await tween(ms, (k) => { o.x = x0 + (x - x0) * k; o.y = y0 + (y - y0) * k; this.place(o); });
+  }
+  async path(o, pts, ms = 2000) {           // pts：相對起點的偏移 [[dx,dy], ...]
+    const x0 = o.x, y0 = o.y, all = pts.length ? pts : [[0, 0]], seg = Math.max(1, all.length - 1);
+    await tween(ms, (k) => {
+      const f = k * seg, i = Math.min(seg - 1, Math.floor(f)), t = f - i;
+      const a = all[i], b = all[Math.min(all.length - 1, i + 1)];
+      o.x = x0 + a[0] + (b[0] - a[0]) * t; o.y = y0 + a[1] + (b[1] - a[1]) * t; this.place(o);
+    });
+  }
+  async setVisible(o, v, ms = 300) {
+    if (v === 'toggle') v = o.visible === false;
+    if (v) { o.visible = true; this.applyVisible(o); if (ms) await o.el.animate([{ opacity: 0 }, { opacity: 1 }], { duration: ms }).finished; }
+    else { if (ms && o.visible !== false) await o.el.animate([{ opacity: 1 }, { opacity: 0 }], { duration: ms }).finished; o.visible = false; this.applyVisible(o); }
+  }
+  async effect(o, preset, ms) {
+    const e = EFFECTS[preset]; if (!e) return;
+    await o.fxEl.animate(e[1], { duration: ms || e[2], easing: 'ease-in-out' }).finished.catch(() => {});
+  }
+  setCostume(o, name) {
+    const c = o._costumes?.[name] || o._costumes?.default; if (!c) return;
+    Object.assign(o, { canvas: c.canvas, alpha: c.alpha, nw: c.nw, nh: c.nh }); o.costume = name;
+    this.renderContent(o);
+  }
+  // 去背動畫：每次用新的網址載入，才會從第一格開始播
+  async playAnim(o, loop = false) {
+    if (!o._animUrl) return;
+    this.stopAnim(o);
+    const img = new Image(); img.className = 'obj-anim'; img.draggable = false;
+    let src = o._animUrl, revoke = null;
+    if (o._animBlob) { src = URL.createObjectURL(o._animBlob); revoke = src; }
+    else src += (src.includes('?') ? '&' : '?') + 't=' + Date.now();
+    img.src = src;
+    o.fxEl.appendChild(img); o.el.classList.add('playing'); o._animImg = img;
+    if (loop || o.anim?.loop) return;
+    await new Promise((r) => setTimeout(r, o.anim?.duration || 2000));
+    if (o._animImg === img) this.stopAnim(o);
+    if (revoke) URL.revokeObjectURL(revoke);
+  }
+  stopAnim(o) { o._animImg?.remove(); o._animImg = null; o.el?.classList.remove('playing'); }
+  reset(o) { this.stopAnim(o); o.x = o.home.x; o.y = o.home.y; o.visible = o.home.visible; this.place(o); this.applyVisible(o); if (o.kind !== 'button') this.setCostume(o, 'default'); }
 
   // ---------- 視角 ----------
   view() { const r = this.root.getBoundingClientRect(); return { w: r.width - this.inset.right, h: r.height - this.inset.bottom, r }; }
   minScale() { const v = this.view(); return Math.min(v.w / this.W, v.h / this.H); }
   apply() {
     this.world.style.transform = `translate(${this.tx}px, ${this.ty}px) scale(${this.s})`;
-    this.markers.style.setProperty('--inv', 1 / this.s);
+    this.world.style.setProperty('--inv', 1 / this.s);
   }
   clamp() {
-    const v = this.view(), mn = this.minScale();
-    this.s = Math.min(Math.max(this.s, mn), mn * 5);
+    const v = this.view(), mn = this.minScale() * (this.edit ? 0.5 : 1);
+    this.s = Math.min(Math.max(this.s, mn), this.minScale() * 6);
+    if (this.edit) return;
     const sw = this.W * this.s, sh = this.H * this.s;
     this.tx = sw <= v.w ? (v.w - sw) / 2 : Math.min(0, Math.max(v.w - sw, this.tx));
     this.ty = sh <= v.h ? (v.h - sh) / 2 : Math.min(0, Math.max(v.h - sh, this.ty));
   }
   animateTo(s, tx, ty, ms = 650) {
-    const s0 = this.s, x0 = this.tx, y0 = this.ty, t0 = performance.now();
-    cancelAnimationFrame(this._raf);
-    return new Promise((done) => {
-      const step = (now) => {
-        const k = Math.min(1, (now - t0) / ms), e = k < 0.5 ? 2 * k * k : 1 - Math.pow(-2 * k + 2, 2) / 2;
-        this.s = s0 + (s - s0) * e; this.tx = x0 + (tx - x0) * e; this.ty = y0 + (ty - y0) * e;
-        this.apply();
-        if (k < 1) this._raf = requestAnimationFrame(step); else done();
-      };
-      this._raf = requestAnimationFrame(step);
-    });
+    const s0 = this.s, x0 = this.tx, y0 = this.ty;
+    return tween(ms, (k) => { this.s = s0 + (s - s0) * k; this.tx = x0 + (tx - x0) * k; this.ty = y0 + (ty - y0) * k; this.apply(); });
   }
   fitAll(anim = true) {
-    const v = this.view(), s = this.minScale();
+    const v = this.view(), s = this.minScale() * (this.edit ? 0.96 : 1);
     const tx = (v.w - this.W * s) / 2, ty = (v.h - this.H * s) / 2;
     if (!anim) { this.s = s; this.tx = tx; this.ty = ty; this.apply(); return; }
     return this.animateTo(s, tx, ty);
   }
   zoomToBox(b, margin) {
     const v = this.view();
-    margin ??= (b.x2 - b.x) > this.W * 0.5 ? 0.04 : 0.18;   // 很寬的地標少留一點邊
+    margin ??= (b.x2 - b.x) > this.W * 0.5 ? 0.04 : 0.18;
     const bw = (b.x2 - b.x) * (1 + margin * 2), bh = (b.y2 - b.y) * (1 + margin * 2);
     const s = Math.min(v.w / bw, v.h / bh, this.minScale() * 5);
     const cx = (b.x + b.x2) / 2, cy = (b.y + b.y2) / 2;
@@ -108,20 +177,46 @@ export class Mural {
     return { x: (clientX - r.left - this.tx) / this.s, y: (clientY - r.top - this.ty) / this.s };
   }
 
+  // ---------- 編輯模式：選取框 ----------
+  select(o) {
+    this.selected = o;
+    for (const x of this.proj.objects) x.el?.classList.toggle('selected', x === o);
+    this.updateSel();
+  }
+  updateSel() {
+    if (!this.selBox) return;
+    const o = this.selected;
+    this.selBox.classList.toggle('hidden', !o);
+    if (o) Object.assign(this.selBox.style, { left: o.x + 'px', top: o.y + 'px', width: o.w + 'px', height: o.h + 'px' });
+  }
+
   // ---------- 手勢 ----------
   _bind() {
-    const pts = new Map(); let start = null, pinch = null, moved = false;
+    const pts = new Map(); let start = null, pinch = null, moved = false, drag = null;
     const el = this.root;
     el.addEventListener('pointerdown', (e) => {
-      if (e.target.closest('.marker')) return;
+      if (e.target.closest('.marker') || e.button === 2) return;
       el.setPointerCapture(e.pointerId);
       pts.set(e.pointerId, { x: e.clientX, y: e.clientY });
-      cancelAnimationFrame(this._raf);
-      if (pts.size === 1) { start = { x: e.clientX, y: e.clientY, tx: this.tx, ty: this.ty, t: performance.now() }; moved = false; }
+      moved = false;
+      if (pts.size === 1) {
+        start = { x: e.clientX, y: e.clientY, tx: this.tx, ty: this.ty, t: performance.now() };
+        drag = null;
+        if (this.edit && !this.pickHandler) {
+          const w = this.toWorld(e.clientX, e.clientY);
+          if (e.target.classList.contains('h') && this.selected) {
+            const o = this.selected; drag = { mode: 'resize', o, w0: o.w, h0: o.h, wx: w.x };
+          } else {
+            const o = hitTest(this.proj, w.x, w.y, 4 / this.s, { includeHidden: true });
+            if (o) { this.select(o); this.opts.onSelect?.(o); if (!o.locked) drag = { mode: 'move', o, ox: o.x, oy: o.y, wx: w.x, wy: w.y }; }
+            else { this.select(null); this.opts.onSelect?.(null); }
+          }
+        }
+      }
       if (pts.size === 2) {
         const [a, b] = [...pts.values()];
         pinch = { d: Math.hypot(a.x - b.x, a.y - b.y), s: this.s, mid: this.toWorld((a.x + b.x) / 2, (a.y + b.y) / 2) };
-        moved = true;
+        moved = true; drag = null;
       }
     });
     el.addEventListener('pointermove', (e) => {
@@ -131,55 +226,65 @@ export class Mural {
       if (pts.size >= 2 && pinch) {
         const [a, b] = [...pts.values()];
         this.s = pinch.s * Math.hypot(a.x - b.x, a.y - b.y) / pinch.d;
-        const mx = (a.x + b.x) / 2 - r.left, my = (a.y + b.y) / 2 - r.top;
-        this.tx = mx - pinch.mid.x * this.s; this.ty = my - pinch.mid.y * this.s;
-        this.clamp(); this.apply();
-      } else if (start) {
-        const dx = e.clientX - start.x, dy = e.clientY - start.y;
-        if (Math.hypot(dx, dy) > 8) moved = true;
-        if (moved) { this.tx = start.tx + dx; this.ty = start.ty + dy; this.clamp(); this.apply(); }
+        this.tx = (a.x + b.x) / 2 - r.left - pinch.mid.x * this.s; this.ty = (a.y + b.y) / 2 - r.top - pinch.mid.y * this.s;
+        this.clamp(); this.apply(); return;
       }
+      if (!start) return;
+      const dx = e.clientX - start.x, dy = e.clientY - start.y;
+      if (Math.hypot(dx, dy) > 4) moved = true;
+      if (!moved) return;
+      if (drag?.mode === 'move') {
+        const w = this.toWorld(e.clientX, e.clientY);
+        drag.o.x = Math.round(drag.ox + w.x - drag.wx); drag.o.y = Math.round(drag.oy + w.y - drag.wy); this.place(drag.o);
+        this.opts.onDragging?.(drag.o);
+      } else if (drag?.mode === 'resize') {
+        const w = this.toWorld(e.clientX, e.clientY), k = Math.max(0.05, (drag.w0 + w.x - drag.wx) / drag.w0);
+        drag.o.w = Math.round(drag.w0 * k); drag.o.h = Math.round(drag.h0 * k); this.place(drag.o);
+        this.opts.onDragging?.(drag.o);
+      } else { this.tx = start.tx + dx; this.ty = start.ty + dy; this.clamp(); this.apply(); }
     });
     const end = (e) => {
       if (!pts.has(e.pointerId)) return;
       pts.delete(e.pointerId);
       if (pts.size < 2) pinch = null;
       if (pts.size === 0) {
+        if (drag && moved) this.opts.onMoved?.(drag.o);
         if (start && !moved && performance.now() - start.t < 500) this._tap(e.clientX, e.clientY);
-        start = null;
+        start = null; drag = null;
       }
     };
     el.addEventListener('pointerup', end); el.addEventListener('pointercancel', end);
-    el.addEventListener('wheel', (e) => {   // 電腦測試用：滾輪縮放
+    el.addEventListener('wheel', (e) => {
       e.preventDefault();
       const w = this.toWorld(e.clientX, e.clientY), r = el.getBoundingClientRect();
-      this.s *= Math.exp(-e.deltaY * 0.0015);
-      this.clamp();
+      this.s *= Math.exp(-e.deltaY * 0.0015); this.clamp();
       this.tx = e.clientX - r.left - w.x * this.s; this.ty = e.clientY - r.top - w.y * this.s;
       this.clamp(); this.apply();
     }, { passive: false });
   }
   _tap(cx, cy) {
     const w = this.toWorld(cx, cy);
+    if (this.pickHandler) { const h = this.pickHandler; this.pickHandler = null; this.root.classList.remove('picking'); h({ x: Math.round(w.x), y: Math.round(w.y) }); return; }
+    if (this.edit) return;
     const o = hitTest(this.proj, w.x, w.y, Math.max(4, 10 / this.s));
-    if (o) this.onTapObject(o, w); else this.onTapEmpty(w);
+    if (o) this.opts.onTapObject?.(o, w); else this.opts.onTapEmpty?.(w);
   }
+  pick() { return new Promise((ok) => { this.root.classList.add('picking'); this.pickHandler = ok; }); }
+  cancelPick() { this.pickHandler = null; this.root.classList.remove('picking'); }
 
   // ---------- 地標標記 ----------
   setMarkers(list) {
     this.markers.innerHTML = '';
     for (const m of list) {
-      const b = m.landmark.bbox, at = m.landmark.marker;   // marker: [x, y] 可自訂標記位置
+      const b = m.landmark.bbox, at = m.landmark.marker;
       const d = document.createElement('button');
       d.className = `marker ${m.state}`;
       d.style.left = (at ? at[0] : (b.x + b.x2) / 2) + 'px'; d.style.top = (at ? at[1] : b.y) + 'px';
-      d.innerHTML = `<span class="pin">${m.state === 'done' ? '✅' : m.state === 'locked' ? '🔒' : '📍'}</span><span class="lbl">${m.landmark.name.zh}</span>`;
-      d.addEventListener('click', (e) => { e.stopPropagation(); m.onClick(); });
+      d.innerHTML = `<span class="pin">${m.state === 'done' ? '✅' : m.state === 'locked' ? '🔒' : '📍'}</span><span class="lbl">${m.landmark.name?.zh || ''}</span>`;
+      d.addEventListener('click', (e) => { e.stopPropagation(); m.onClick?.(); });
       this.markers.appendChild(d);
     }
   }
   showMarkers(v) { this.markers.classList.toggle('hidden', !v); }
-  highlight(ids) {
-    for (const o of this.proj.objects) o.wrap.classList.toggle('hint', ids.includes(o.id));
-  }
+  highlight(ids) { for (const o of this.proj.objects) o.el?.classList.toggle('hint', ids.includes(o.id)); }
 }

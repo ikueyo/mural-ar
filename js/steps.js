@@ -126,6 +126,18 @@ export const STEPS = {
     });
   },
 
+  // 自訂步驟：互動全部由這一步的規則決定；完成條件是一組判斷式（全部成立就完成）
+  custom(s, body, ctx) {
+    body.innerHTML = prompt(s, s.icon || '⭐ ') + '<p class="feedback"></p>' + hintBtn(s);
+    wireHint(body);
+    if (s.highlight?.length) ctx.mural.highlight(s.highlight);
+    const done = s.done || [];
+    ctx.onChange = () => {
+      if (done.length && ctx.rt.check(done)) { ctx.mural.highlight([]); ctx.complete(); }
+    };
+    ctx.onChange();
+  },
+
   // 跟著唸並錄音
   speak(s, body, ctx) {
     body.innerHTML = prompt(s, '🎙️ ') + `<p class="say big">${esc(s.text)}</p>

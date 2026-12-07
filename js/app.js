@@ -1,15 +1,16 @@
 import { loadProject, projectFiles } from './project.js';
-import { Mural, presetAnimation } from './mural.js';
+import { Mural } from './mural.js';
+import { Runtime } from './runtime.js';
 import { STEPS } from './steps.js';
 import * as db from './db.js';
 import * as sfx from './sfx.js';
 
 // 版本號要和 sw.js 一致；改了程式或素材就兩邊一起 +1
-const CACHE = 'mural-play-v2';
+const CACHE = 'mural-play-v3';
 const GROUPS = 8;
 const CORE = [
   './', 'index.html', 'style.css', 'manifest.webmanifest', 'targets.html',
-  'js/app.js', 'js/project.js', 'js/mural.js', 'js/steps.js', 'js/db.js', 'js/sfx.js', 'js/scan.js',
+  'js/app.js', 'js/project.js', 'js/mural.js', 'js/runtime.js', 'js/steps.js', 'js/db.js', 'js/sfx.js', 'js/scan.js',
   'vendor/three.module.js', 'vendor/addons/renderers/CSS3DRenderer.js',
   'vendor/mindar-image-three.prod.js', 'vendor/controller-mGt1s8dJ.js', 'vendor/ui-fBadYuor.js',
   'icons/icon-180.png', 'icons/icon-512.png',
@@ -31,8 +32,9 @@ function confirmBox(msg) {
     $('#modalYes').onclick = () => done(true); $('#modalNo').onclick = () => done(false);
   });
 }
-const saveProgress = () => db.set('progress:' + state.group, state.progress);
-const say = (text, audio) => sfx.say(text, audio ? state.proj.dir + audio : null);
+const saveProgress = () => (PREVIEW ? Promise.resolve() : db.set('progress:' + state.group, state.progress));
+const say = (text, audio) => sfx.say(text, audio ? state.proj.url(audio) : null);
+const PREVIEW = new URLSearchParams(location.search).has('preview');
 
 // ---------- 首頁 ----------
 const pick = $('#groupPick');
@@ -94,16 +96,23 @@ async function enterMural() {
   (await import('./scan.js')).stopScan?.();
   sessionStorage.setItem('entered', state.group);
   show('play');
-  $('#playGroup').textContent = `第 ${state.group} 組`;
+  $('#playGroup').textContent = PREVIEW ? '🧪 測試模式' : `第 ${state.group} 組`;
   if (!state.mural) {
     $('#loading').classList.remove('hidden');
-    state.proj = await loadProject((k) => ($('#loadBar').style.width = k * 100 + '%'));
+    state.proj = await loadProject((k) => ($('#loadBar').style.width = k * 100 + '%'), state.source);
+    for (const o of state.proj.objects) if (o.anim?.image && state.files?.[o.anim.image]) o._animBlob = state.files[o.anim.image];
     state.mural = new Mural($('#muralView'), state.proj, { onTapObject, onTapEmpty: () => {} });
+    state.rt = new Runtime(state.proj, state.mural, {
+      say, message: (t) => toast(t, 2600),
+      completeStep: () => state.ctx?.complete(),
+      onChange: () => state.ctx?.onChange?.(),
+    });
     $('#loading').classList.add('hidden');
   }
   state.mural.fitAll(false);
   refreshMarkers();
   updateRouteHint();
+  state.rt.dispatch('enter');
 }
 
 // ---------- 地圖 ----------
@@ -124,25 +133,17 @@ function updateRouteHint() {
     : `已完成 ${done} / ${p.levels.length} 關｜點 📍 開始闖關，也可以先點畫裡的東西玩玩看`;
 }
 
-function runTap(o) {
-  for (const a of o.onTap || []) {
-    if (a.do === 'animate') presetAnimation(o, a.preset, a);
-    if (a.do === 'say') say(a.text, a.audio);
-    if (a.do === 'sound') sfx[a.name]?.();
-    if (a.do === 'card') toast(a.text || o.label?.zh);
-  }
-}
 function onTapObject(o) {
-  runTap(o);
+  state.rt.dispatch('tap', o.id);
   if (state.level) { state.ctx?.onObjectTap?.(o); return; }
-  // 地圖模式：顯示名稱
-  toast(`${o.label?.zh || ''}  ${o.label?.en || ''}`, 1500);
+  // 地圖模式：圖片物件顯示中英名稱
+  if (o.kind !== 'button' && o.label?.zh) toast(`${o.label.zh}  ${o.label.en || ''}`, 1500);
 }
 
 // ---------- 關卡 ----------
-async function openLevel(lv) {
+async function openLevel(lv, force = false) {
   const st = levelState(lv);
-  if (st === 'locked') {
+  if (st === 'locked' && !force) {
     const need = lv.unlock.filter((id) => !state.progress.levels[id]).map((id) => state.proj.levelById[id].title.zh);
     return toast(`🔒 先完成：${need.join('、')}`);
   }
@@ -154,6 +155,7 @@ async function openLevel(lv) {
   state.mural.inset = landscape ? { right: $('#panel').offsetWidth + 24, bottom: 0 } : { right: 0, bottom: $('#panel').offsetHeight + 24 };
   state.mural.showMarkers(false); $('#mapHint').classList.add('hidden');
   await state.mural.zoomToBox(lm.bbox);
+  state.rt.dispatch('levelStart', lv.id);
   renderStep();
 }
 function renderStep() {
@@ -163,14 +165,16 @@ function renderStep() {
   const next = $('#pNext');
   next.disabled = true; next.textContent = state.stepIndex === lv.steps.length - 1 ? '完成這一關 ✓' : '下一步 →';
   const ctx = state.ctx = {
-    proj: state.proj, mural: state.mural, say,
+    proj: state.proj, mural: state.mural, say, rt: state.rt,
     recKey: `${state.group}:${lv.id}:${state.stepIndex}`,
     complete: () => { next.disabled = false; next.classList.add('pulse'); },
   };
   next.classList.remove('pulse');
   const body = $('#pBody'); body.innerHTML = '';
+  state.rt.setStepRules(s.rules);
   (STEPS[s.type] || ((_, b) => { b.textContent = '未知的步驟類型：' + s.type; ctx.complete(); }))(s, body, ctx);
   body.scrollTop = 0;
+  state.rt.dispatch('stepStart');
 }
 $('#pNext').onclick = () => {
   if (state.stepIndex < state.level.steps.length - 1) { state.stepIndex++; renderStep(); }
@@ -187,7 +191,7 @@ async function finishLevel() {
   setTimeout(() => { $('#stampFx').classList.add('hidden'); closeLevel(); }, 2200);
 }
 function closeLevel() {
-  state.ctx?.cleanup?.(); state.ctx = null; state.level = null;
+  state.ctx?.cleanup?.(); state.ctx = null; state.level = null; state.rt.setStepRules([]);
   state.mural.highlight([]);
   $('#panel').classList.add('hidden');
   state.mural.inset = { right: 0, bottom: 0 };
@@ -223,7 +227,24 @@ $('#resetBtn').onclick = async () => {
 };
 
 // ---------- 啟動 ----------
+// 編輯器的「測試模式」：用 iframe 開 index.html?preview，再把記憶體裡的專案傳進來
+if (PREVIEW) {
+  document.body.classList.add('preview');
+  window.addEventListener('message', async (e) => {
+    if (e.data?.type !== 'load') return;
+    const files = e.data.files || {};
+    const urls = Object.fromEntries(Object.entries(files).map(([k, b]) => [k, URL.createObjectURL(b)]));
+    state.files = files;
+    state.source = { json: e.data.json, url: (p) => urls[p] || e.data.base + p };
+    state.group = 'preview'; state.progress = { levels: {} };
+    for (const id of e.data.done || []) state.progress.levels[id] = new Date().toISOString();
+    await enterMural();
+    if (e.data.level && state.proj.levelById[e.data.level]) openLevel(state.proj.levelById[e.data.level], true);
+  });
+  parent.postMessage({ type: 'preview-ready' }, '*');
+}
 (async () => {
+  if (PREVIEW) return;
   if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js').catch(() => {});
   state.ready = await packReady();
   if (state.ready) { $('#packBar').style.width = '100%'; $('#packMsg').textContent = '✅ 任務包已在這台 iPad 上，可以離線使用。'; }

@@ -65,9 +65,16 @@ h1 { margin: 6px 0 4px; font-size: 40px; letter-spacing: .08em; }
 #muralView { position: absolute; inset: 0; overflow: hidden; touch-action: none; }
 .world { position: absolute; left: 0; top: 0; transform-origin: 0 0; will-change: transform; }
 .world .bg { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; }
-.obj { position: absolute; transform-origin: 50% 90%; pointer-events: none; }
-.obj-img { width: 100%; height: 100%; display: block; transform-origin: 50% 85%; }
-.obj.hint .obj-img { filter: drop-shadow(0 0 6px #fff) drop-shadow(0 0 14px #ffd54a); animation: hintGlow 1.2s infinite; }
+.obj { position: absolute; pointer-events: none; }
+.obj-idle, .obj-fx { position: absolute; inset: 0; transform-origin: 50% 90%; }
+.obj-fx { transform-origin: 50% 70%; }
+.obj-img, .obj-anim { position: absolute; inset: 0; width: 100%; height: 100%; display: block; }
+.obj.playing .obj-img { visibility: hidden; }
+.obj.is-hidden { display: none; }
+.world.editing .obj.is-hidden { display: block; opacity: .3; outline: 2px dashed #fff8; }
+.obj-btn { position: absolute; inset: 0; display: flex; align-items: center; justify-content: center; font-weight: 800; text-align: center;
+  box-shadow: 0 6px 0 #0003, 0 8px 20px #0004; line-height: 1.2; padding: 4px; }
+.obj.hint .obj-img, .obj.hint .obj-btn { filter: drop-shadow(0 0 6px #fff) drop-shadow(0 0 14px #ffd54a); animation: hintGlow 1.2s infinite; }
 @keyframes hintGlow { 50% { filter: drop-shadow(0 0 2px #fff) drop-shadow(0 0 4px #ffd54a); } }
 
 .markers { position: absolute; inset: 0; pointer-events: none; }
@@ -137,3 +144,6 @@ h1 { margin: 6px 0 4px; font-size: 40px; letter-spacing: .08em; }
 .toast.on { opacity: 1; transform: translate(-50%, 0); }
 .modal { position: fixed; inset: 0; background: #0008; z-index: 100; display: flex; align-items: center; justify-content: center; }
 .modal-box { background: var(--paper); border-radius: 18px; padding: 24px; width: min(90vw, 420px); font-size: 18px; }
+
+/* 編輯器的測試模式（iframe） */
+body.preview .top.overlay .pill[data-go] { display: none; }

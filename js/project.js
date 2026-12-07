@@ -1,10 +1,12 @@
-// 讀取 project.json 與素材。物件是「跟背景同尺寸的透明 PNG」，載入時自動裁掉透明邊，
-// 並保留透明度資料，用來判斷手指有沒有點到物件「有顏色的地方」。
+// 讀取 project.json 與素材（格式 v1）
+// - 圖片物件：跟背景同尺寸的透明 PNG → 自動裁掉透明邊；其他尺寸 → 依 x, y, w, h 擺放
+// - 按鈕物件：kind = "button"，用 x, y, w, h 與 button 樣式
+// - 造型 costumes、去背動畫 anim（GIF / APNG / 動態 WebP）
 export const PROJECT_DIR = 'projects/boai/';
 
 const scratch = document.createElement('canvas');
 
-function loadImage(src) {
+export function loadImage(src) {
   return new Promise((ok, err) => {
     const im = new Image();
     im.onload = () => ok(im);
@@ -13,8 +15,8 @@ function loadImage(src) {
   });
 }
 
-// 找出不透明範圍並裁切；回傳裁好的 canvas、外框、透明度遮罩
-function trim(img, threshold = 8) {
+// 取得不透明範圍
+function alphaBox(img, threshold = 8) {
   const W = img.naturalWidth, H = img.naturalHeight;
   scratch.width = W; scratch.height = H;
   const g = scratch.getContext('2d', { willReadFrequently: true });
@@ -23,64 +25,114 @@ function trim(img, threshold = 8) {
   let x0 = W, y0 = H, x1 = -1, y1 = -1;
   for (let y = 0; y < H; y++) {
     const row = y * W * 4;
-    for (let x = 0; x < W; x++) {
-      if (data[row + x * 4 + 3] > threshold) {
-        if (x < x0) x0 = x; if (x > x1) x1 = x;
-        if (y < y0) y0 = y; if (y > y1) y1 = y;
-      }
+    for (let x = 0; x < W; x++) if (data[row + x * 4 + 3] > threshold) {
+      if (x < x0) x0 = x; if (x > x1) x1 = x; if (y < y0) y0 = y; if (y > y1) y1 = y;
     }
   }
-  if (x1 < 0) return null;
-  const w = x1 - x0 + 1, h = y1 - y0 + 1;
-  const alpha = new Uint8Array(w * h);
-  for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) alpha[y * w + x] = data[((y0 + y) * W + x0 + x) * 4 + 3];
-  const c = document.createElement('canvas'); c.width = w; c.height = h;
-  c.getContext('2d').drawImage(img, x0, y0, w, h, 0, 0, w, h);
-  return { canvas: c, x: x0, y: y0, w, h, alpha };
+  return x1 < 0 ? { x: 0, y: 0, w: 1, h: 1 } : { x: x0, y: y0, w: x1 - x0 + 1, h: y1 - y0 + 1 };
 }
 
-export async function loadProject(onProgress = () => {}) {
-  const proj = await (await fetch(PROJECT_DIR + 'project.json')).json();
-  proj.dir = PROJECT_DIR;
-  proj.bgImage = await loadImage(PROJECT_DIR + proj.canvas.background);
-  let n = 0;
-  for (const o of proj.objects) {
-    const img = await loadImage(PROJECT_DIR + o.image);
-    Object.assign(o, trim(img));
-    onProgress(++n / proj.objects.length);
+// 把圖片的某個範圍裁成 canvas，並記下透明度（點擊判定用）
+function cropCanvas(img, b) {
+  const c = document.createElement('canvas'); c.width = b.w; c.height = b.h;
+  const g = c.getContext('2d', { willReadFrequently: true });
+  g.drawImage(img, b.x, b.y, b.w, b.h, 0, 0, b.w, b.h);
+  const d = g.getImageData(0, 0, b.w, b.h).data, alpha = new Uint8Array(b.w * b.h);
+  for (let i = 0; i < alpha.length; i++) alpha[i] = d[i * 4 + 3];
+  return { canvas: c, alpha, nw: b.w, nh: b.h };
+}
+
+export function isFullCanvas(img, proj) {
+  return img.naturalWidth === proj.canvas.width && img.naturalHeight === proj.canvas.height;
+}
+
+// 準備單一物件（編輯器新增物件時也會呼叫）
+export async function prepareObject(o, proj, url) {
+  o.kind ??= 'image';
+  o.visible ??= true;
+  if (o.kind === 'button') {
+    o.x ??= 100; o.y ??= 100; o.w ??= 260; o.h ??= 90;
+    o.nw = o.w; o.nh = o.h; o.alpha = null; o.canvas = null;
+    return o;
   }
+  const img = await loadImage(url(o.image));
+  let box;
+  if (isFullCanvas(img, proj)) { box = alphaBox(img); o.full = true; }
+  else { box = { x: 0, y: 0, w: img.naturalWidth, h: img.naturalHeight }; o.full = false; }
+  o.srcBox = box;                                       // 在原圖上的範圍
+  Object.assign(o, cropCanvas(img, box));
+  o.x ??= o.full ? box.x : 0; o.y ??= o.full ? box.y : 0;
+  o.w ??= box.w; o.h ??= box.h;
+  // 造型：全畫布的造型用和主圖同一個範圍裁切，才會對齊
+  o._costumes = { default: { canvas: o.canvas, alpha: o.alpha, nw: o.nw, nh: o.nh } };
+  for (const c of o.costumes || []) {
+    const ci = await loadImage(url(c.image));
+    const b = isFullCanvas(ci, proj) ? box : { x: 0, y: 0, w: ci.naturalWidth, h: ci.naturalHeight };
+    o._costumes[c.name] = cropCanvas(ci, b);
+  }
+  if (o.anim?.image) o._animUrl = url(o.anim.image);
+  o.home = { x: o.x, y: o.y, visible: o.visible };      // 「重設」用
+  return o;
+}
+
+export function indexProject(proj) {
   proj.objById = Object.fromEntries(proj.objects.map((o) => [o.id, o]));
   proj.levelById = Object.fromEntries(proj.levels.map((l) => [l.id, l]));
   proj.landmarkById = Object.fromEntries(proj.landmarks.map((l) => [l.id, l]));
-  for (const lm of proj.landmarks) {
-    const os = lm.objects.map((id) => proj.objById[id]).filter(Boolean);
-    lm.bbox = {
-      x: Math.min(...os.map((o) => o.x)), y: Math.min(...os.map((o) => o.y)),
-      x2: Math.max(...os.map((o) => o.x + o.w)), y2: Math.max(...os.map((o) => o.y + o.h)),
-    };
-  }
+  for (const lm of proj.landmarks) lm.bbox = landmarkBox(proj, lm);
+}
+
+export function landmarkBox(proj, lm) {
+  const os = (lm.objects || []).map((id) => proj.objById[id]).filter(Boolean);
+  if (!os.length) return { x: 0, y: 0, x2: proj.canvas.width, y2: proj.canvas.height };
+  return {
+    x: Math.min(...os.map((o) => o.x)), y: Math.min(...os.map((o) => o.y)),
+    x2: Math.max(...os.map((o) => o.x + o.w)), y2: Math.max(...os.map((o) => o.y + o.h)),
+  };
+}
+
+// source：{ json, url(path) }，預設讀網站上的 projects/boai/；編輯器測試模式會傳入記憶體裡的版本
+export async function loadProject(onProgress = () => {}, source = null) {
+  const url = source?.url || ((p) => PROJECT_DIR + p);
+  const proj = source?.json ? structuredClone(source.json) : await (await fetch(PROJECT_DIR + 'project.json')).json();
+  proj.url = url; proj.dir = PROJECT_DIR;
+  proj.variables ??= []; proj.rules ??= [];
+  proj.bgImage = await loadImage(url(proj.canvas.background));
+  let n = 0;
+  for (const o of proj.objects) { await prepareObject(o, proj, url); onProgress(++n / proj.objects.length); }
+  indexProject(proj);
   return proj;
 }
 
-// 某個壁畫座標點到哪個物件（由上層往下找，只算不透明的地方）
-export function hitTest(proj, wx, wy, pad = 6) {
+// 某個壁畫座標點到哪個物件（由上層往下找；隱藏的物件不算；圖片只算不透明處）
+export function hitTest(proj, wx, wy, pad = 6, { includeHidden = false } = {}) {
   for (let i = proj.objects.length - 1; i >= 0; i--) {
     const o = proj.objects[i];
+    if (!includeHidden && o.visible === false) continue;
     if (wx < o.x - pad || wy < o.y - pad || wx > o.x + o.w + pad || wy > o.y + o.h + pad) continue;
-    // 附近幾個像素有顏色就算點到，手指比較好點
+    if (!o.alpha) return o;                                          // 按鈕：整個方框
+    const sx = o.nw / o.w, sy = o.nh / o.h;
     for (let dy = -pad; dy <= pad; dy += 3) for (let dx = -pad; dx <= pad; dx += 3) {
-      const x = Math.round(wx - o.x + dx), y = Math.round(wy - o.y + dy);
-      if (x >= 0 && y >= 0 && x < o.w && y < o.h && o.alpha[y * o.w + x] > 60) return o;
+      const x = Math.round((wx - o.x + dx) * sx), y = Math.round((wy - o.y + dy) * sy);
+      if (x >= 0 && y >= 0 && x < o.nw && y < o.nh && o.alpha[y * o.nw + x] > 60) return o;
     }
   }
   return null;
 }
 
 // 任務包：離線需要的所有素材檔
+export function filesOf(proj) {
+  const f = ['project.json', proj.canvas.background, proj.entry?.targets];
+  for (const o of proj.objects) {
+    f.push(o.image, o.anim?.image, ...(o.costumes || []).map((c) => c.image));
+    for (const a of o.onTap || []) f.push(a.audio);
+  }
+  const acts = [...(proj.rules || []).flatMap((r) => r.do || [])];
+  for (const l of proj.levels) for (const s of l.steps) { f.push(s.audio); acts.push(...(s.rules || []).flatMap((r) => r.do || [])); }
+  for (const a of acts) f.push(a.audio);
+  return [...new Set(f.filter(Boolean))];
+}
 export async function projectFiles() {
   const proj = await (await fetch(PROJECT_DIR + 'project.json', { cache: 'reload' })).json();
-  const f = ['project.json', proj.canvas.background, proj.entry?.targets, ...proj.objects.map((o) => o.image)];
-  for (const o of proj.objects) for (const a of o.onTap || []) if (a.audio) f.push(a.audio);
-  for (const l of proj.levels) for (const s of l.steps) if (s.audio) f.push(s.audio);
-  return [...new Set(f.filter(Boolean))].map((x) => PROJECT_DIR + x);
+  return filesOf(proj).map((x) => PROJECT_DIR + x);
 }

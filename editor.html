@@ -1,0 +1,72 @@
+<!doctype html>
+<html lang="zh-Hant">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>互動教材編輯器｜行健萬里路</title>
+<link rel="stylesheet" href="style.css">
+<link rel="stylesheet" href="editor.css">
+<script src="vendor/jszip.min.js"></script>
+<script type="importmap">
+{ "imports": { "three": "./vendor/three.module.js", "three/addons/": "./vendor/addons/" } }
+</script>
+</head>
+<body class="editor">
+<header class="etop">
+  <strong class="logo">🧩 互動教材編輯器</strong>
+  <div class="tools">
+    <button class="ebtn" id="bOpen" title="開啟電腦上的專案資料夾（含 project.json）">📂 開啟資料夾</button>
+    <button class="ebtn" id="bWeb" title="讀取網站上目前的版本">🌐 載入網站版本</button>
+    <button class="ebtn" id="bNew">✨ 新專案</button>
+    <button class="ebtn primary" id="bSave" title="Ctrl+S">💾 儲存</button>
+    <button class="ebtn" id="bZip">⬇ 匯出 zip</button>
+    <label class="ebtn" title="匯入 zip">⬆ 匯入 zip<input type="file" id="fZip" accept=".zip" hidden></label>
+    <button class="ebtn" id="bUndo" title="Ctrl+Z">↶ 復原</button>
+  </div>
+  <div class="mode">
+    <button class="on" id="mEdit">✏️ 編輯</button><button id="mTest">▶ 測試</button>
+  </div>
+  <span id="status" class="status"></span>
+</header>
+
+<main class="emain" id="emain">
+  <aside class="left">
+    <nav class="tabs" id="tabs">
+      <button data-tab="objects" class="on">物件</button><button data-tab="landmarks">地標</button><button data-tab="levels">關卡</button>
+      <button data-tab="vars">變數</button><button data-tab="rules">規則</button>
+    </nav>
+    <div id="list" class="list"></div>
+  </aside>
+
+  <section class="center">
+    <div id="canvas" class="ecanvas"></div>
+    <div class="cbar">
+      <button class="ebtn small" id="bFit">⤢ 全圖</button>
+      <span class="muted">滾輪縮放・拖曳空白處移動畫面・拖曳物件移動・右下角圓點縮放・方向鍵微調</span>
+    </div>
+    <div id="pickBanner" class="pick-banner hidden"></div>
+    <div id="testBar" class="testbar hidden">
+      <span>從</span><select id="testFrom"></select>
+      <button class="ebtn small" id="bRestart">↻ 重新開始</button>
+      <span class="muted">測試時的進度和錄音不會存下來</span>
+    </div>
+    <iframe id="testFrame" class="testframe hidden" title="測試模式" allow="camera; microphone; autoplay"></iframe>
+    <div id="empty" class="empty">
+      <h2>開始編輯</h2>
+      <p>從上方選一種方式：</p>
+      <p><b>📂 開啟資料夾</b>：選電腦上的專案資料夾（例如 repo 裡的 <code>projects/boai</code>），按儲存會直接寫回去。</p>
+      <p><b>🌐 載入網站版本</b>：讀取目前網站上的內容，改完按儲存時再選一個資料夾存放。</p>
+      <p><b>✨ 新專案</b>：選一張背景圖，從零開始做新的壁畫。</p>
+      <p class="muted">建議使用電腦版 Chrome。</p>
+    </div>
+  </section>
+
+  <aside class="right" id="props"></aside>
+</main>
+
+<div id="toast" class="toast"></div>
+<input type="file" id="fImg" accept="image/*" multiple hidden>
+<input type="file" id="fOne" accept="image/*" hidden>
+<script type="module" src="js/editor/main.js"></script>
+</body>
+</html>

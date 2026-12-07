@@ -101,6 +101,8 @@ export function pop() {
   o.connect(g).connect(c.destination); o.start(); o.stop(c.currentTime + 0.45);
   tone(1568, 0.36, 0.25, "triangle", 0.18);
 }
+// 跳出前的「蓄力」：快速上升的閃亮音
+export function charge() { [784, 988, 1175, 1568].forEach((f, i) => tone(f, i * 0.07, 0.18, 'triangle', 0.12)); }
 export function popBack() { tone(1200, 0, 0.12, "triangle", 0.15); tone(700, 0.1, 0.25, "sine", 0.15); }
 
 // 說完才 resolve（給導覽角色等待用）；沒有語音或語音沒反應時，用文字長度估計

@@ -212,3 +212,12 @@ body.preview .top.overlay .pill[data-go] { display: none; }
 .g-bubble.above { transform-origin: 20% 100%; } .g-bubble.above::after { left: 34px; bottom: -16px; border: 10px solid transparent; border-top: 14px solid var(--navy); border-bottom: 0; }
 .g-en { margin: 0; font-size: 22px; font-weight: 800; line-height: 1.35; } .g-en.cjk { font-size: 20px; }
 .g-zh { margin: 6px 0 0; font-size: 16px; color: #6a5d40; font-weight: 600; }
+
+/* 跳出畫面的特效：閃光、光環、星星、塵土 */
+.g-fx { position: absolute; display: block; pointer-events: none; will-change: transform, opacity; }
+.g-flash { border-radius: 50%; background: radial-gradient(closest-side, #fffdf0, #ffe9a0cc 40%, #ffd04800 75%); mix-blend-mode: screen; }
+.g-ring { border-radius: 50%; border: 5px solid #ffe27a; box-shadow: 0 0 18px #fff3b0, inset 0 0 12px #fff3b0; }
+.g-spark { background: radial-gradient(circle, #fff 0 18%, #ffd54a 45%, #ff9d2a 100%);
+  clip-path: polygon(50% 0, 61% 39%, 100% 50%, 61% 61%, 50% 100%, 39% 61%, 0 50%, 39% 39%); filter: drop-shadow(0 0 4px #ffe27a); }
+.g-spark.alt { background: radial-gradient(circle, #fff 0 25%, #bff3ff 60%, #7fd6ff 100%); }
+.g-dust { border-radius: 50%; background: radial-gradient(closest-side, #f3e6c8ee, #e8d6ae00); }

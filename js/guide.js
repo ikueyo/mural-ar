@@ -44,6 +44,7 @@ export class Guide {
     this._ro = new ResizeObserver(() => this.relayout()); this._ro.observe(host);
     this._tilt = (e) => this.tilt(e);
     window.addEventListener('deviceorientation', this._tilt);
+    if (this.cfg.model) setTimeout(() => this.ensure3d(), 300);   // 先在背景載入 3D 模型，第一次出場不用等
   }
   get ok() { return !!this.obj; }
   get name() { return this.cfg.name || { zh: this.obj?.label?.zh || '導覽員', en: this.obj?.label?.en || 'Guide' }; }
@@ -119,40 +120,99 @@ export class Guide {
       const v3 = await this.ensure3d();
       const d = this.dock(), s = this.source() || { left: d.left, top: this.hostRect().height + 20, w: d.w, h: d.h };
       this.draw2d(); this.place(d);
-      if (v3) { v3.resize(d.w, d.h); v3.canvas.style.opacity = 0; v3.start(); v3.play('idle'); }
-      this.fly.classList.remove('hidden'); this.layer.classList.add('active');
+      this.act.querySelector('.g-2d').style.opacity = v3 ? 0 : 1;   // 有 3D：一跳出來就是 3D
+      if (v3) { v3.resize(d.w, d.h); v3.canvas.style.opacity = 1; v3.start(); v3.play('spin'); }
+      const cx = s.left + s.w / 2, cy = s.top + s.h / 2;
+      // 1. 蓄力：壁畫上的站長發光、抖一下
+      if (this.source()) {
+        sfx.charge();
+        await this.obj.fxEl.animate([
+          { transform: 'scale(1)', filter: 'brightness(1)' },
+          { transform: 'scale(1.04) rotate(-2deg)', filter: 'brightness(1.5) drop-shadow(0 0 18px #ffe27a)', offset: 0.5 },
+          { transform: 'scale(1.06) rotate(2deg)', filter: 'brightness(2) drop-shadow(0 0 30px #fff3b0)' },
+        ], { duration: 380, easing: 'ease-in' }).finished.catch(() => {});
+      }
+      // 2. 爆開：閃光、光圈、星星；壁畫原位變空，站長從那裡衝出來
       this.obj.el.classList.add(this.cfg.leave === 'ghost' ? 'guide-ghost' : 'guide-away');
+      this.burst(cx, cy, Math.max(s.w, s.h));
+      this.fly.classList.remove('hidden'); this.layer.classList.add('active');
       sfx.pop();
       const T = (x, y, k) => `translate(${x}px, ${y}px) scale(${k})`;
       const m = this.mapTo(s, d), peak = Math.min(m.y, 0) - d.h * 0.28;
       const fl = this.fly.animate([
-        { transform: T(m.x, m.y, m.k), offset: 0 },
-        { transform: T(m.x - d.w * m.k * 0.03, m.y - s.h * 0.08, m.k * 1.06), offset: 0.2, easing: 'ease-out' },
-        { transform: T(m.x * 0.45, peak, 1.14), offset: 0.58, easing: 'ease-in' },
+        { transform: T(m.x, m.y, m.k * 0.7), opacity: 0.2, offset: 0 },
+        { transform: T(m.x, m.y - s.h * 0.1, m.k * 1.1), opacity: 1, offset: 0.18, easing: 'ease-out' },
+        { transform: T(m.x * 0.45, peak, 1.16), offset: 0.58, easing: 'ease-in' },
         { transform: T(0, 0, 1), offset: 1 },
       ], { duration: 1150, easing: 'cubic-bezier(.4,0,.3,1)' });
-      if (v3) setTimeout(() => this.crossfade(true), 450);
+      const stopTrail = this.trail(1100);
       this.shadow.style.opacity = 0; this.placeShadow(d);
       this.shadow.animate([{ opacity: 0, transform: 'scale(.3)' }, { opacity: 1, transform: 'scale(1)' }], { duration: 400, delay: 800, fill: 'forwards' });
       await fl.finished.catch(() => {});
+      stopTrail();
+      // 3. 落地：揚起塵土、身體壓扁再彈回
+      this.dust(d.left + d.w / 2, d.top + d.h * 0.97, d.w);
       this.act.animate([{ transform: 'scale(1,1)' }, { transform: 'scale(1.08,0.9)' }, { transform: 'scale(0.97,1.04)' }, { transform: 'scale(1,1)' }], { duration: 380 });
       this._idle?.cancel();
       if (!v3) this._idle = this.idle.animate([{ transform: 'scale(1,1)' }, { transform: 'scale(1.012,1.025)' }, { transform: 'scale(1,1)' }], { duration: 2800, iterations: Infinity });
       this.state = 'out';
+      this.relayout();                       // 飛行中畫面轉向或縮放時，重新站好
       this.keep();
     })();
     return this._flight;
   }
-  // 把站在角落的框（d）縮放、移動到壁畫上的物件位置（s）：等比例縮放、上緣與水平中心對齊
-  // 2D 圖在框裡是「等比例、靠上置中」，所以用圖實際顯示的高度來算
+  // 把站在角落的框（d）縮放、移動到壁畫上的物件位置（s）
+  // - 3D：模型大約佔框高的 86%，縮放到跟壁畫上的站長差不多高、中心對齊
+  // - 2D：圖在框裡「等比例、靠上置中」，用圖實際顯示的高度來算，起飛時剛好疊在壁畫上
   mapTo(s, d) {
+    if (this.view3d) { const k = s.h / (d.h * 0.86); return { k, x: s.left + s.w / 2 - d.left - (d.w * k) / 2, y: s.top + s.h / 2 - d.top - (d.h * k) / 2 }; }
     const a2 = this.obj.w / this.obj.h, imgH = Math.min(d.h, d.w / a2), k = s.h / imgH;
     return { k, x: s.left + s.w / 2 - d.left - (d.w * k) / 2, y: s.top - d.top };
   }
-  crossfade(to3d) {
-    const c2 = this.act.querySelector('.g-2d'), c3 = this.view3d?.canvas; if (!c2 || !c3) return;
-    const k = [{ opacity: 1 }, { opacity: 0 }], o = { duration: 350, fill: 'forwards' };
-    (to3d ? c2 : c3).animate(k, o); (to3d ? c3 : c2).animate([...k].reverse(), o);
+
+  // ---------- 特效（DOM 粒子，iPad 跑得動） ----------
+  fx(cls, x, y, frames, opt, style = {}) {
+    const el = document.createElement('i'); el.className = 'g-fx ' + cls;
+    Object.assign(el.style, { left: x + 'px', top: y + 'px', ...style });
+    this.layer.appendChild(el);
+    el.animate(frames, { fill: 'forwards', ...opt }).finished.catch(() => {}).then(() => el.remove());
+  }
+  // 爆開：閃光＋兩圈光環＋往外噴的星星
+  burst(x, y, size) {
+    const r = Math.max(80, Math.min(size, 420));
+    this.fx('g-flash', x, y, [{ opacity: 0.95, transform: 'translate(-50%,-50%) scale(.3)' }, { opacity: 0, transform: 'translate(-50%,-50%) scale(1.6)' }],
+      { duration: 500, easing: 'ease-out' }, { width: r * 1.4 + 'px', height: r * 1.4 + 'px' });
+    for (const [delay, k] of [[0, 1], [120, 1.5]]) this.fx('g-ring', x, y, [{ opacity: 1, transform: 'translate(-50%,-50%) scale(.2)' }, { opacity: 0, transform: `translate(-50%,-50%) scale(${k})` }],
+      { duration: 650, delay, easing: 'cubic-bezier(.2,.8,.3,1)' }, { width: r + 'px', height: r + 'px' });
+    for (let i = 0; i < 18; i++) {
+      const a = (i / 18) * Math.PI * 2 + Math.random() * 0.3, dist = r * (0.55 + Math.random() * 0.6), sz = 10 + Math.random() * 16;
+      this.fx('g-spark' + (i % 3 ? '' : ' alt'), x, y, [
+        { opacity: 1, transform: 'translate(-50%,-50%) scale(.4) rotate(0)' },
+        { opacity: 1, transform: `translate(calc(-50% + ${Math.cos(a) * dist * 0.7}px), calc(-50% + ${Math.sin(a) * dist * 0.7}px)) scale(1) rotate(120deg)`, offset: 0.6 },
+        { opacity: 0, transform: `translate(calc(-50% + ${Math.cos(a) * dist}px), calc(-50% + ${Math.sin(a) * dist + 20}px)) scale(.3) rotate(220deg)` },
+      ], { duration: 700 + Math.random() * 300, easing: 'ease-out' }, { width: sz + 'px', height: sz + 'px' });
+    }
+  }
+  // 飛行時沿路留下星光
+  trail(ms) {
+    const hr = this.hostRect(), t0 = performance.now();
+    const id = setInterval(() => {
+      if (performance.now() - t0 > ms) return clearInterval(id);
+      const b = this.fly.getBoundingClientRect(), x = b.left - hr.left + b.width * (0.3 + Math.random() * 0.4), y = b.top - hr.top + b.height * (0.3 + Math.random() * 0.5);
+      const sz = 8 + Math.random() * 12;
+      this.fx('g-spark' + (Math.random() < 0.4 ? ' alt' : ''), x, y, [{ opacity: 0.95, transform: 'translate(-50%,-50%) scale(1) rotate(0)' },
+        { opacity: 0, transform: 'translate(-50%, calc(-50% + 24px)) scale(.2) rotate(180deg)' }], { duration: 600, easing: 'ease-in' }, { width: sz + 'px', height: sz + 'px' });
+    }, 45);
+    return () => clearInterval(id);
+  }
+  // 落地時腳邊揚起的塵土
+  dust(x, y, w) {
+    for (let i = 0; i < 10; i++) {
+      const dir = i % 2 ? 1 : -1, dx = dir * (w * 0.25 + Math.random() * w * 0.35), sz = 18 + Math.random() * 22;
+      this.fx('g-dust', x + dir * w * 0.1, y, [{ opacity: 0.8, transform: 'translate(-50%,-50%) scale(.4)' },
+        { opacity: 0, transform: `translate(calc(-50% + ${dx}px), calc(-50% - ${10 + Math.random() * 25}px)) scale(1.4)` }],
+        { duration: 650 + Math.random() * 250, easing: 'ease-out' }, { width: sz + 'px', height: sz + 'px' });
+    }
   }
 
   // ---------- 回到壁畫 ----------
@@ -164,17 +224,24 @@ export class Guide {
     const d = this._dock || this.dock(), s = this.source();
     this._idle?.cancel(); this.par.style.transform = '';
     sfx.popBack();
-    if (this.view3d) setTimeout(() => this.crossfade(false), 300);
+    this.view3d?.play('spin');
+    const stopTrail = this.trail(800);
     this.shadow.animate([{ opacity: 1 }, { opacity: 0 }], { duration: 250, fill: 'forwards' });
     const m = s && this.mapTo(s, d);
     const end = m ? `translate(${m.x}px, ${m.y}px) scale(${m.k})` : `translate(0, ${this.hostRect().height - d.top + 20}px) scale(1)`;
     await this.fly.animate([
       { transform: 'translate(0,0) scale(1)' },
       { transform: `translate(${(m ? m.x : 0) * 0.5}px, ${-d.h * 0.2}px) scale(1.08)`, offset: 0.4 },
-      { transform: end },
+      { transform: m ? `translate(${m.x}px, ${m.y}px) scale(${m.k * 1.05})` : end, opacity: 1, offset: 0.85 },
+      { transform: m ? `translate(${m.x}px, ${m.y}px) scale(${m.k * 0.7})` : end, opacity: 0.1 },
     ], { duration: 900, easing: 'cubic-bezier(.5,0,.4,1)' }).finished.catch(() => {});
+    stopTrail();
     this.fly.classList.add('hidden'); this.layer.classList.remove('active');
     this.obj.el.classList.remove('guide-away', 'guide-ghost');
+    if (s) {      // 回到壁畫：小爆一下、壁畫上的站長亮一下
+      this.burst(s.left + s.w / 2, s.top + s.h / 2, Math.max(s.w, s.h) * 0.7);
+      this.obj.fxEl.animate([{ filter: 'brightness(2) drop-shadow(0 0 24px #fff3b0)' }, { filter: 'brightness(1)' }], { duration: 600, easing: 'ease-out' });
+    }
     this.view3d?.stop();
     this.state = 'in';
   }

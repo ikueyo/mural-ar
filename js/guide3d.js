@@ -66,7 +66,7 @@ export async function createModelView(url, cfg = {}) {
   const actions = Object.fromEntries(gltf.animations.map((a) => [a.name, mixer.clipAction(a)]));
   let current = null;
   const hasIdle = !!(clipFor(names, 'idle', cfg.clips) || names[0]);
-  const PROC_MS = { wave: 1300, point: 1700, cheer: 1300, think: 1900, nod: 1000 };
+  const PROC_MS = { wave: 1300, point: 1700, cheer: 1300, think: 1900, nod: 1000, spin: 1100 };
   let proc = { name: 'idle' };
   const play = (motion, loop = false) => {
     const name = clipFor(names, motion, cfg.clips) || (motion === 'idle' ? names[0] : null);
@@ -102,6 +102,7 @@ export async function createModelView(url, cfg = {}) {
       case 'cheer': py += 0.2 * Math.abs(Math.sin(k * Math.PI * 2)); ry += k * Math.PI * 2; break;
       case 'think': rz += 0.13 * env(k); ry -= side * 0.3 * env(k); break;
       case 'nod': rx += 0.16 * Math.max(0, Math.sin(k * Math.PI * 4)); break;
+      case 'spin': ry += (1 - Math.pow(1 - k, 3)) * Math.PI * 2; break;            // 跳出／飛回時轉一圈
     }
     rig.rotation.set(rx, ry, rz); rig.position.y = py; rig.scale.set(sxz, sy, sxz);
   };
@@ -109,6 +110,9 @@ export async function createModelView(url, cfg = {}) {
   const clock = new THREE.Clock();
   let raf = 0;
   const loop = () => { raf = requestAnimationFrame(loop); mixer.update(Math.min(clock.getDelta(), 0.05)); pose(clock.elapsedTime); renderer.render(scene, camera); };
+  // 先編譯著色器、畫一格：第一次跳出來時才不會卡一下
+  fit(1); renderer.compile(scene, camera); renderer.setSize(4, 4, false); pose(0); renderer.render(scene, camera);
+
   return {
     canvas, names, procedural: !names.length,
     resize(w, h) { renderer.setSize(Math.round(w), Math.round(h), false); fit(w / h); },

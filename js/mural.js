@@ -200,23 +200,41 @@ export class Mural {
 
   // ---------- 手勢 ----------
   _bind() {
-    const pts = new Map(); let start = null, pinch = null, moved = false, drag = null;
+    const pts = new Map(); let start = null, pinch = null, moved = false, drag = null, pan = false;
     const el = this.root;
+    // 編輯模式預設「鎖定畫面」：拖曳只會移動物件／標籤，不會拖到背景。
+    // 要移動畫面：按住空白鍵拖曳、滑鼠中鍵或右鍵拖曳、兩指拖曳，或開啟「✋ 拖曳畫面」。
+    this.panLock = this.edit;
+    let space = false;
+    if (this.edit) {
+      el.addEventListener('contextmenu', (e) => e.preventDefault());
+      addEventListener('keydown', (e) => { if (e.code === 'Space' && !/INPUT|TEXTAREA|SELECT/.test(document.activeElement?.tagName)) { if (!space) { space = true; el.classList.add('can-pan'); } e.preventDefault(); } });
+      addEventListener('keyup', (e) => { if (e.code === 'Space') { space = false; el.classList.toggle('can-pan', !this.panLock); } });
+    }
     el.addEventListener('pointerdown', (e) => {
-      if (e.target.closest('.marker') || e.button === 2) return;
+      const mk = e.target.closest('.marker');
+      if (mk && !(this.edit && this.opts.onMarkerMoved)) return;
       el.setPointerCapture(e.pointerId);
       pts.set(e.pointerId, { x: e.clientX, y: e.clientY });
       moved = false;
       if (pts.size === 1) {
         start = { x: e.clientX, y: e.clientY, tx: this.tx, ty: this.ty, t: performance.now() };
         drag = null;
-        if (this.edit && !this.pickHandler) {
-          const w = this.toWorld(e.clientX, e.clientY);
-          if (e.target.classList.contains('h') && this.selected) {
-            const o = this.selected; drag = { mode: 'resize', o, w0: o.w, h0: o.h, wx: w.x };
+        pan = !this.panLock || space || e.button === 1 || e.button === 2;
+        if (mk && !pan) {                                              // 拖曳地標標記
+          const w = this.toWorld(e.clientX, e.clientY), lm = mk._landmark;
+          drag = { mode: 'marker', el: mk, lm, ox: parseFloat(mk.style.left), oy: parseFloat(mk.style.top), wx: w.x, wy: w.y };
+        } else if (this.edit && !this.pickHandler && !pan) {
+          const w = this.toWorld(e.clientX, e.clientY), pad = 6 / this.s, sel = this.selected;
+          if (e.target.classList.contains('h') && sel) {
+            drag = { mode: 'resize', o: sel, w0: sel.w, h0: sel.h, wx: w.x };
           } else {
-            const o = hitTest(this.proj, w.x, w.y, 4 / this.s, { includeHidden: true });
-            if (o) { this.select(o); this.opts.onSelect?.(o); if (!o.locked) drag = { mode: 'move', o, ox: o.x, oy: o.y, wx: w.x, wy: w.y }; }
+            // 已選取的物件優先：在它的外框內按下就拖它（透明處、被別的東西蓋住也可以）
+            const inSel = sel && w.x >= sel.x - pad && w.y >= sel.y - pad && w.x <= sel.x + sel.w + pad && w.y <= sel.y + sel.h + pad;
+            // 例外：點到的是比選取物件還小的東西（例如大圖上的小熱點），就改選它
+            const hit = hitTest(this.proj, w.x, w.y, pad, { includeHidden: true });
+            const o = inSel && (!hit || hit.w * hit.h >= sel.w * sel.h) ? sel : hit;
+            if (o) { if (o !== sel) { this.select(o); this.opts.onSelect?.(o); } if (!o.locked) drag = { mode: 'move', o, ox: o.x, oy: o.y, wx: w.x, wy: w.y }; }
             else { this.select(null); this.opts.onSelect?.(null); }
           }
         }
@@ -249,16 +267,23 @@ export class Mural {
         const w = this.toWorld(e.clientX, e.clientY), k = Math.max(0.05, (drag.w0 + w.x - drag.wx) / drag.w0);
         drag.o.w = Math.round(drag.w0 * k); drag.o.h = Math.round(drag.h0 * k); this.place(drag.o);
         this.opts.onDragging?.(drag.o);
-      } else { this.tx = start.tx + dx; this.ty = start.ty + dy; this.clamp(); this.apply(); }
+      } else if (drag?.mode === 'marker') {
+        const w = this.toWorld(e.clientX, e.clientY);
+        drag.x = Math.round(drag.ox + w.x - drag.wx); drag.y = Math.round(drag.oy + w.y - drag.wy);
+        drag.el.style.left = drag.x + 'px'; drag.el.style.top = drag.y + 'px'; drag.el.classList.add('dragging');
+      } else if (pan) { this.tx = start.tx + dx; this.ty = start.ty + dy; this.clamp(); this.apply(); }
     });
     const end = (e) => {
       if (!pts.has(e.pointerId)) return;
       pts.delete(e.pointerId);
       if (pts.size < 2) pinch = null;
       if (pts.size === 0) {
-        if (drag && moved) this.opts.onMoved?.(drag.o);
+        if (drag?.mode === 'marker') {
+          drag.el.classList.remove('dragging');
+          if (moved && drag.x != null) { drag.el._dragged = true; this.opts.onMarkerMoved(drag.lm, [drag.x, drag.y]); }
+        } else if (drag && moved) this.opts.onMoved?.(drag.o);
         if (start && !moved && performance.now() - start.t < 500) this._tap(e.clientX, e.clientY);
-        start = null; drag = null;
+        start = null; drag = null; pan = false;
       }
     };
     el.addEventListener('pointerup', end); el.addEventListener('pointercancel', end);
@@ -270,6 +295,7 @@ export class Mural {
       this.clamp(); this.apply();
     }, { passive: false });
   }
+  setPanLock(v) { this.panLock = v; this.root.classList.toggle('can-pan', !v); }
   _tap(cx, cy) {
     const w = this.toWorld(cx, cy);
     if (this.pickHandler) { const h = this.pickHandler; this.pickHandler = null; this.root.classList.remove('picking'); h({ x: Math.round(w.x), y: Math.round(w.y) }); return; }
@@ -289,7 +315,8 @@ export class Mural {
       d.className = `marker ${m.state}`;
       d.style.left = (at ? at[0] : (b.x + b.x2) / 2) + 'px'; d.style.top = (at ? at[1] : b.y) + 'px';
       d.innerHTML = `<span class="pin">${m.state === 'done' ? '✅' : m.state === 'locked' ? '🔒' : '📍'}</span><span class="lbl">${m.landmark.name?.zh || ''}</span>`;
-      d.addEventListener('click', (e) => { e.stopPropagation(); m.onClick?.(); });
+      d._landmark = m.landmark;
+      d.addEventListener('click', (e) => { e.stopPropagation(); if (d._dragged) { d._dragged = false; return; } m.onClick?.(); });
       this.markers.appendChild(d);
     }
   }

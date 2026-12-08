@@ -146,3 +146,11 @@ body.editor ::-webkit-scrollbar-track { background: transparent; }
 .align-bar label { display: inline-flex; gap: 4px; align-items: center; font-size: 13px; color: var(--ink-2); }
 .align-bar input[type=number] { width: 80px; }
 .align-bar.end { justify-content: flex-end; }
+
+/* 畫面鎖定／拖曳畫面 */
+.ebtn.on { background: var(--accent); color: #fff; border-color: var(--accent); }
+.ecanvas { cursor: default; }
+.ecanvas.can-pan { cursor: grab; }
+.ecanvas.can-pan:active { cursor: grabbing; }
+.world.editing .marker { cursor: move; }
+.world.editing .marker.dragging { opacity: .85; box-shadow: 0 0 0 3px var(--accent); }

@@ -5,7 +5,7 @@ import { Runtime } from '../runtime.js';
 import * as sfx from '../sfx.js';
 import { h, field, row, sel, txt, num, chk, btn, multi, area } from './ui.js';
 import { ruleEditor, ruleSummary, stepEditor, STEP_TYPES } from './forms.js';
-import { MOTIONS, GUIDE_DEFAULTS } from '../guide.js';
+import { MOTIONS, GUIDE_DEFAULTS, Guide } from '../guide.js';
 import { alignDialog, rebaseProject } from './align.js';
 
 const $ = (s) => document.querySelector(s);
@@ -63,14 +63,16 @@ async function openProject(json, files, dir, { keepUndo = false, selectId } = {}
   }
   for (const o of proj.objects) if (o.anim?.image && E.files.has(o.anim.image)) o._animBlob = E.files.get(o.anim.image);
   E.proj = proj;
-  E.mural?.destroy();
+  E.mural?.destroy(); E.guide?.destroy(); E.guide = null;
   $('#empty').classList.add('hidden');
   E.mural = new Mural($('#canvas'), proj, {
     edit: true,
     onSelect: (o) => select(o ? { type: 'object', id: o.id } : null),
     onDragging: (o) => updateXYFields(o),
     onMoved: (o) => { o.home = { ...o.home, x: o.x, y: o.y }; changed(); },
+    onMarkerMoved: (lm, at) => { lm.marker = at; select({ type: 'landmark', id: lm.id }); changed(); toast(`已移動「${lm.name?.zh || lm.id}」的標籤`); },
   });
+  E.mural.setPanLock(!E.freePan);
   refreshMarkers();
   E.mural.fitAll(false);
   if (!keepUndo) { E.undo = [JSON.stringify(serialize())]; }
@@ -214,6 +216,7 @@ $('#bNew').onclick = async () => {
 };
 $('#bUndo').onclick = undo;
 $('#bFit').onclick = () => E.mural?.fitAll();
+$('#bPan').onclick = () => { E.freePan = !E.freePan; $('#bPan').classList.toggle('on', !!E.freePan); E.mural?.setPanLock(!E.freePan); };
 async function confirmDiscard() { return !(E.proj && E.dirty.size) || confirm('目前有未儲存的修改，確定要放棄嗎？'); }
 window.addEventListener('beforeunload', (e) => { if (E.proj && E.dirty.size) { e.preventDefault(); e.returnValue = ''; } });
 
@@ -821,10 +824,23 @@ E.tryRun = async (actions) => {
   E.resetAll();
   trySnap = E.proj.objects.map((o) => [o, { x: o.x, y: o.y, visible: o.visible, costume: o.costume }]);
   sfx.unlockAudio();
-  const rt = new Runtime(E.proj, E.mural, { say: (t, a) => sfx.say(t, a ? url(a) : null), message: (t) => toast('訊息：' + t), completeStep: () => toast('（完成這一步）') });
+  const usesGuide = JSON.stringify(actions).includes('"guide');   // guideSay／guideIn／guideOut
+  const guide = usesGuide ? editorGuide() : null;
+  const rt = new Runtime(E.proj, E.mural, { say: (t, a) => sfx.say(t, a ? url(a) : null), message: (t) => toast('訊息：' + t), completeStep: () => toast('（完成這一步）'), guide });
   await rt.run(JSON.parse(JSON.stringify(actions)));
   setTimeout(() => E.resetAll(), 900);
+  if (guide?.state === 'out') { clearTimeout(E._guideBack); E._guideBack = setTimeout(() => guide.goBack(), 2500); }
 };
+// 試跑時讓導覽角色真的在編輯畫面上跳出來說話（設定改過才重建，3D 模型不用每次重載）
+function editorGuide() {
+  const g = E.proj.guide;
+  if (!g?.object || !E.proj.objById[g.object]) { E.guide?.destroy(); E.guide = null; return null; }
+  const key = JSON.stringify(g) + '|' + E.urls.size;
+  if (E.guide && E.guideKey === key && E.guide.mural === E.mural) return E.guide;
+  E.guide?.destroy(); E.guideKey = key;
+  E.guide = new Guide($('#canvas'), E.proj, E.mural, { onTap: () => {} });
+  return E.guide;
+}
 E.resetAll = () => {
   if (!trySnap) return;
   for (const [o, s] of trySnap) { E.mural.stopAnim(o); o.x = s.x; o.y = s.y; o.visible = s.visible; E.mural.place(o); E.mural.applyVisible(o); if (o.kind !== 'button' && (o.costume || 'default') !== (s.costume || 'default')) E.mural.setCostume(o, s.costume || 'default'); }
@@ -857,6 +873,7 @@ function setMode(m) {
     from.value = E.proj.levelById[cur] ? cur : '';
     restartTest();
   } else { $('#testFrame').src = 'about:blank'; E.mural?.fitAll(false); }
+  if (m === 'test') { E.guide?.destroy(); E.guide = null; }   // 測試畫面有自己的導覽角色
 }
 function startTest(levelId) { setMode('test'); $('#testFrom').value = levelId || ''; restartTest(); }
 function restartTest() {

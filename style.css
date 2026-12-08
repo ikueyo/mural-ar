@@ -198,7 +198,7 @@ body.preview .top.overlay .pill[data-go] { display: none; }
 .obj.guide-away { visibility: hidden; }
 .obj.guide-ghost { opacity: .3; filter: grayscale(.7) blur(1px); transition: opacity .3s; }
 .guide-layer { position: absolute; inset: 0; z-index: 28; pointer-events: none; }
-.g-fly { position: absolute; transform-origin: 0 0; pointer-events: auto; cursor: pointer; will-change: transform;
+.g-fly { position: absolute; transform-origin: 0 0; pointer-events: auto; cursor: pointer; will-change: transform; touch-action: none;
   /* 像貼紙一樣的白邊＋落在壁畫上的陰影：看起來站在畫面前面 */
   filter: drop-shadow(0 0 2px #fff) drop-shadow(0 0 2px #fff) drop-shadow(0 0 1px #fff) drop-shadow(0 14px 14px #0007); }
 .g-par, .g-idle, .g-act { position: absolute; inset: 0; transform-origin: 50% 100%; }

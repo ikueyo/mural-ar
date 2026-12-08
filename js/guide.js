@@ -42,27 +42,16 @@ export class Guide {
     this.shadow = this.layer.querySelector('.g-shadow'); this.bubble = this.layer.querySelector('.g-bubble');
     this.fly.addEventListener('click', (e) => { e.stopPropagation(); this.opts.onTap?.(); });
     this._ro = new ResizeObserver(() => this.relayout()); this._ro.observe(host);
-    this._tilt = (e) => this.tilt(e);
-    window.addEventListener('deviceorientation', this._tilt);
     if (this.cfg.model) setTimeout(() => this.ensure3d(), 300);   // 先在背景載入 3D 模型，第一次出場不用等
   }
   get ok() { return !!this.obj; }
   get name() { return this.cfg.name || { zh: this.obj?.label?.zh || '導覽員', en: this.obj?.label?.en || 'Guide' }; }
 
-  // iPad 要在使用者點按時才能要求「動作與方向」權限（傾斜平板時角色會微微移動）
-  static requestTilt() { try { DeviceOrientationEvent?.requestPermission?.().catch(() => {}); } catch {} }
-  tilt(e) {
-    if (this.state !== 'out' || e.gamma == null) return;
-    const x = Math.max(-20, Math.min(20, e.gamma)), y = Math.max(-20, Math.min(20, (e.beta ?? 45) - 45));
-    this.par.style.transform = `translate(${x * 0.6}px, ${y * 0.4}px)`;
-    this.shadow.style.translate = `${-x * 0.3}px 0`;
-  }
-
   // ---------- 位置 ----------
   hostRect() { return this.host.getBoundingClientRect(); }
-  // 3D 模型是全身站姿，比壁畫裡的半身去背圖窄、也畫大一點
+  // 3D 模型是全身站姿，比壁畫裡的半身去背圖窄
   aspect() { return this.view3d ? 0.82 : this.obj ? this.obj.w / this.obj.h : 1; }
-  scale3d() { return this.view3d ? 1.18 : 1; }
+  scale3d() { return this.view3d ? 0.85 : 1; }
   dock() {
     const r = this.hostRect(), inset = this.mural.inset || { right: 0, bottom: 0 };
     const availH = r.height - inset.bottom - 70;
@@ -123,18 +112,10 @@ export class Guide {
       this.act.querySelector('.g-2d').style.opacity = v3 ? 0 : 1;   // 有 3D：一跳出來就是 3D
       if (v3) { v3.resize(d.w, d.h); v3.canvas.style.opacity = 1; v3.start(); v3.play('spin'); }
       const cx = s.left + s.w / 2, cy = s.top + s.h / 2;
-      // 1. 蓄力：壁畫上的站長發光、抖一下
-      if (this.source()) {
-        sfx.charge();
-        await this.obj.fxEl.animate([
-          { transform: 'scale(1)', filter: 'brightness(1)' },
-          { transform: 'scale(1.04) rotate(-2deg)', filter: 'brightness(1.5) drop-shadow(0 0 18px #ffe27a)', offset: 0.5 },
-          { transform: 'scale(1.06) rotate(2deg)', filter: 'brightness(2) drop-shadow(0 0 30px #fff3b0)' },
-        ], { duration: 380, easing: 'ease-in' }).finished.catch(() => {});
-      }
-      // 2. 爆開：閃光、光圈、星星；壁畫原位變空，站長從那裡衝出來
+      // 1. 閃光：光圈、星星爆開，壁畫原位變空
       this.obj.el.classList.add(this.cfg.leave === 'ghost' ? 'guide-ghost' : 'guide-away');
       this.burst(cx, cy, Math.max(s.w, s.h));
+      await new Promise((r) => setTimeout(r, 140));     // 先看到閃光，站長再從光裡跳出來
       this.fly.classList.remove('hidden'); this.layer.classList.add('active');
       sfx.pop();
       const T = (x, y, k) => `translate(${x}px, ${y}px) scale(${k})`;
@@ -150,7 +131,7 @@ export class Guide {
       this.shadow.animate([{ opacity: 0, transform: 'scale(.3)' }, { opacity: 1, transform: 'scale(1)' }], { duration: 400, delay: 800, fill: 'forwards' });
       await fl.finished.catch(() => {});
       stopTrail();
-      // 3. 落地：揚起塵土、身體壓扁再彈回
+      // 2. 落地：揚起塵土、身體壓扁再彈回
       this.dust(d.left + d.w / 2, d.top + d.h * 0.97, d.w);
       this.act.animate([{ transform: 'scale(1,1)' }, { transform: 'scale(1.08,0.9)' }, { transform: 'scale(0.97,1.04)' }, { transform: 'scale(1,1)' }], { duration: 380 });
       this._idle?.cancel();
@@ -222,7 +203,7 @@ export class Guide {
     this.state = 'flying'; clearTimeout(this._ret); this.token++;
     this.hideBubble(); sfx.stopSpeech(); this.mural.highlight([]);
     const d = this._dock || this.dock(), s = this.source();
-    this._idle?.cancel(); this.par.style.transform = '';
+    this._idle?.cancel();
     sfx.popBack();
     this.view3d?.play('spin');
     const stopTrail = this.trail(800);
@@ -238,10 +219,7 @@ export class Guide {
     stopTrail();
     this.fly.classList.add('hidden'); this.layer.classList.remove('active');
     this.obj.el.classList.remove('guide-away', 'guide-ghost');
-    if (s) {      // 回到壁畫：小爆一下、壁畫上的站長亮一下
-      this.burst(s.left + s.w / 2, s.top + s.h / 2, Math.max(s.w, s.h) * 0.7);
-      this.obj.fxEl.animate([{ filter: 'brightness(2) drop-shadow(0 0 24px #fff3b0)' }, { filter: 'brightness(1)' }], { duration: 600, easing: 'ease-out' });
-    }
+    if (s) this.burst(s.left + s.w / 2, s.top + s.h / 2, Math.max(s.w, s.h) * 0.7);   // 回到壁畫：原位小爆一下
     this.view3d?.stop();
     this.state = 'in';
   }
@@ -313,5 +291,5 @@ export class Guide {
     else Object.assign(b, { right: r.width - (d.left + d.w * 0.22) + 'px', bottom: r.height - (d.top + d.h * 0.38) + 'px' });
   }
   hideBubble() { clearInterval(this._type); this.bubble.classList.add('hidden'); }
-  destroy() { this._ro.disconnect(); window.removeEventListener('deviceorientation', this._tilt); this.view3d?.dispose?.(); this.layer.remove(); }
+  destroy() { this._ro.disconnect(); this.view3d?.dispose?.(); this.layer.remove(); }
 }

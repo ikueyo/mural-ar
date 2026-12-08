@@ -105,7 +105,7 @@ function standaloneHint() {
 
 // ---------- 掃描進入 ----------
 $('#goBtn').onclick = async () => {
-  sfx.unlockAudio(); sfx.primeSpeech(); Guide.requestTilt();
+  sfx.unlockAudio(); sfx.primeSpeech();
   if (sessionStorage.getItem('entered') === state.group) return enterMural();
   show('scan'); $('#scanStatus').textContent = '啟動相機中…';
   const { startScan } = await import('./scan.js');
@@ -116,7 +116,7 @@ $('#goBtn').onclick = async () => {
   } catch (e) { $('#scanStatus').textContent = '相機無法啟動：' + (e.message || e); }
 };
 $('#scanBack').onclick = async () => { (await import('./scan.js')).stopScan(); show('home'); };
-$('#skipScan').onclick = () => { sfx.unlockAudio(); sfx.primeSpeech(); Guide.requestTilt(); enterMural(); };
+$('#skipScan').onclick = () => { sfx.unlockAudio(); sfx.primeSpeech(); enterMural(); };
 
 async function enterMural() {
   (await import('./scan.js')).stopScan?.();

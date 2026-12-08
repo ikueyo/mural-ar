@@ -6,8 +6,8 @@
   "en": "Kaohsiung Adventure"
  },
  "canvas": {
-  "width": 2400,
-  "height": 1792,
+  "width": 1760,
+  "height": 1120,
   "background": "bg.jpg"
  },
  "entry": {
@@ -23,7 +23,7 @@
   },
   "dock": "left",
   "size": 46,
-  "leave": "ghost",
+  "leave": "hide",
   "returnAfter": 6,
   "autoHint": 2,
   "greet": {
@@ -43,25 +43,39 @@
     "zh": "貓站長",
     "en": "Station Master Mikan"
    },
-   "idle": "breathe"
+   "idle": "breathe",
+   "x": 20.1,
+   "y": 305.0,
+   "w": 576.1,
+   "h": 589.4
   },
   {
    "id": "pagoda_left",
-   "image": "objects/pagoda_left.png",
    "label": {
     "zh": "龍塔",
     "en": "pagoda"
    },
-   "idle": "none"
+   "kind": "hotspot",
+   "shape": "rect",
+   "look": "none",
+   "x": 479.9,
+   "y": 141.7,
+   "w": 70.6,
+   "h": 126.6
   },
   {
    "id": "pagoda_right",
-   "image": "objects/pagoda_right.png",
    "label": {
     "zh": "虎塔",
     "en": "pagoda"
    },
-   "idle": "none"
+   "kind": "hotspot",
+   "shape": "rect",
+   "look": "none",
+   "x": 633.0,
+   "y": 139.5,
+   "w": 73.6,
+   "h": 128.8
   },
   {
    "id": "dragon",
@@ -70,7 +84,11 @@
     "zh": "龍",
     "en": "dragon"
    },
-   "idle": "breathe"
+   "idle": "breathe",
+   "x": 447.6,
+   "y": 257.9,
+   "w": 158.2,
+   "h": 84.6
   },
   {
    "id": "tiger",
@@ -79,7 +97,11 @@
     "zh": "老虎",
     "en": "tiger"
    },
-   "idle": "breathe"
+   "idle": "breathe",
+   "x": 616.8,
+   "y": 267.5,
+   "w": 145.7,
+   "h": 92.7
   },
   {
    "id": "hsr",
@@ -88,7 +110,11 @@
     "zh": "高鐵",
     "en": "high speed rail"
    },
-   "idle": "none"
+   "idle": "none",
+   "x": 314.4,
+   "y": 685.5,
+   "w": 758.6,
+   "h": 220.7
   },
   {
    "id": "tram",
@@ -97,7 +123,24 @@
     "zh": "輕軌",
     "en": "light rail"
    },
-   "idle": "none"
+   "idle": "none",
+   "x": 1034.7,
+   "y": 656.8,
+   "w": 305.4,
+   "h": 136.9
+  },
+  {
+   "id": "bear",
+   "image": "objects/bear.png",
+   "x": 1447.5,
+   "y": 830.4,
+   "w": 309.0,
+   "h": 289.2,
+   "label": {
+    "zh": "高雄熊",
+    "en": "Kaohsiung Bear"
+   },
+   "idle": "sway"
   },
   {
    "id": "bus",
@@ -106,7 +149,11 @@
     "zh": "觀光巴士",
     "en": "sightseeing bus"
    },
-   "idle": "none"
+   "idle": "none",
+   "x": 1424.7,
+   "y": 699.4,
+   "w": 232.5,
+   "h": 144.2
   },
   {
    "id": "monkey_1",
@@ -115,7 +162,11 @@
     "zh": "台灣獼猴",
     "en": "monkey"
    },
-   "idle": "wiggle"
+   "idle": "wiggle",
+   "x": 613.8,
+   "y": 580.2,
+   "w": 63.3,
+   "h": 81.7
   },
   {
    "id": "monkey_2",
@@ -124,7 +175,11 @@
     "zh": "台灣獼猴",
     "en": "monkey"
    },
-   "idle": "wiggle"
+   "idle": "wiggle",
+   "x": 328.4,
+   "y": 993.0,
+   "w": 89.8,
+   "h": 86.8
   },
   {
    "id": "btn_mikan",
@@ -133,17 +188,17 @@
     "zh": "聽站長說",
     "en": ""
    },
-   "x": 150,
-   "y": 1080,
-   "w": 330,
-   "h": 110,
+   "x": 106.9,
+   "y": 788.5,
+   "w": 242.8,
+   "h": 80.9,
    "visible": true,
    "button": {
     "text": "🔊 聽站長說",
     "bg": "#1b2440",
     "color": "#ffffff",
-    "size": 44,
-    "radius": 30
+    "size": 32.4,
+    "radius": 22.1
    }
   },
   {
@@ -155,10 +210,10 @@
    },
    "shape": "rect",
    "look": "none",
-   "x": 1505,
-   "y": 190,
-   "w": 125,
-   "h": 310,
+   "x": 1103.9,
+   "y": 133.6,
+   "w": 92.0,
+   "h": 228.1,
    "visible": true
   },
   {
@@ -170,10 +225,10 @@
    },
    "shape": "ellipse",
    "look": "none",
-   "x": 1860,
-   "y": 245,
-   "w": 320,
-   "h": 250,
+   "x": 1365.1,
+   "y": 174.1,
+   "w": 235.5,
+   "h": 184.0,
    "visible": true
   },
   {
@@ -185,10 +240,10 @@
    },
    "shape": "ellipse",
    "look": "pulse",
-   "x": 1420,
-   "y": 1355,
-   "w": 110,
-   "h": 110,
+   "x": 1041.4,
+   "y": 990.8,
+   "w": 80.9,
+   "h": 80.9,
    "visible": true
   },
   {
@@ -200,10 +255,10 @@
    },
    "shape": "rect",
    "look": "none",
-   "x": 670,
-   "y": 565,
-   "w": 520,
-   "h": 165,
+   "x": 489.5,
+   "y": 409.5,
+   "w": 382.6,
+   "h": 121.4,
    "visible": true
   },
   {
@@ -215,10 +270,10 @@
    },
    "shape": "rect",
    "look": "none",
-   "x": 2190,
-   "y": 310,
-   "w": 210,
-   "h": 290,
+   "x": 1607.9,
+   "y": 221.9,
+   "w": 154.5,
+   "h": 213.4,
    "visible": true
   },
   {
@@ -230,10 +285,10 @@
    },
    "shape": "rect",
    "look": "none",
-   "x": 1850,
-   "y": 630,
-   "w": 400,
-   "h": 200,
+   "x": 1357.8,
+   "y": 457.4,
+   "w": 294.3,
+   "h": 147.2,
    "visible": true
   },
   {
@@ -245,10 +300,10 @@
    },
    "shape": "rect",
    "look": "none",
-   "x": 1720,
-   "y": 790,
-   "w": 320,
-   "h": 170,
+   "x": 1262.1,
+   "y": 575.1,
+   "w": 235.5,
+   "h": 125.1,
    "visible": true
   },
   {
@@ -260,26 +315,50 @@
    },
    "shape": "rect",
    "look": "none",
-   "x": 2020,
-   "y": 850,
-   "w": 380,
-   "h": 105,
+   "x": 1482.8,
+   "y": 619.2,
+   "w": 279.6,
+   "h": 77.3,
    "visible": true
   },
   {
-   "id": "hot_bear",
-   "kind": "hotspot",
+   "id": "monkey_3",
+   "image": "objects/monkey_3.png",
+   "x": 1009.0,
+   "y": 579.5,
+   "w": 28.0,
+   "h": 38.3,
    "label": {
-    "zh": "高雄熊",
-    "en": "Kaohsiung Bear"
+    "zh": "台灣獼猴",
+    "en": "Formosan Macaque"
    },
-   "shape": "ellipse",
-   "look": "none",
-   "x": 1880,
-   "y": 1170,
-   "w": 500,
-   "h": 380,
-   "visible": true
+   "idle": "wiggle"
+  },
+  {
+   "id": "monkey_4",
+   "image": "objects/monkey_4.png",
+   "x": 1206.9,
+   "y": 564.8,
+   "w": 22.1,
+   "h": 21.3,
+   "label": {
+    "zh": "台灣獼猴",
+    "en": "Formosan Macaque"
+   },
+   "idle": "wiggle"
+  },
+  {
+   "id": "monkey_5",
+   "image": "objects/monkey_5.png",
+   "x": 1136.3,
+   "y": 857.6,
+   "w": 117.7,
+   "h": 86.8,
+   "label": {
+    "zh": "台灣獼猴",
+    "en": "Formosan Macaque"
+   },
+   "idle": "wiggle"
   }
  ],
  "landmarks": [
@@ -295,8 +374,8 @@
    ],
    "level": "lv_g3_mrt",
    "marker": [
-    930,
-    600
+    680.8,
+    435.3
    ]
   },
   {
@@ -338,8 +417,8 @@
    ],
    "level": "lv_monkeys",
    "marker": [
-    880,
-    790
+    644.0,
+    575.1
    ]
   },
   {
@@ -354,8 +433,8 @@
    ],
    "level": "lv_city",
    "marker": [
-    1700,
-    180
+    1247.4,
+    126.2
    ]
   },
   {
@@ -372,8 +451,8 @@
    ],
    "level": "lv_harbor",
    "marker": [
-    2110,
-    640
+    1549.1,
+    464.7
    ]
   }
  ],
@@ -642,14 +721,14 @@
        "value": 2
       }
      ],
-     "hint": "一隻在站長旁邊，一隻在左下角的樹叢。"
+     "hint": "樹叢、鐵道兩旁、站長旁邊都找找看。"
     },
     {
      "type": "wall",
      "prompt": "壁畫裡藏了好幾隻台灣獼猴。走到壁畫前數一數，一共有幾隻？",
      "input": "number",
      "answer": 5,
-     "hint": "看看樹叢、鐵道和高雄熊旁邊。",
+     "hint": "看看樹叢、鐵道兩旁和高雄熊旁邊。",
      "note": "數量要用實拍電子檔再確認"
     },
     {
@@ -914,16 +993,16 @@
      "target": "hsr",
      "points": [
       [
-       0,
-       0
+       0.0,
+       0.0
       ],
       [
-       -160,
-       60
+       -117.7,
+       44.1
       ],
       [
-       0,
-       0
+       0.0,
+       0.0
       ]
      ],
      "ms": 2200,
@@ -953,16 +1032,16 @@
      "target": "tram",
      "points": [
       [
-       0,
-       0
+       0.0,
+       0.0
       ],
       [
-       -120,
-       40
+       -88.3,
+       29.4
       ],
       [
-       0,
-       0
+       0.0,
+       0.0
       ]
      ],
      "ms": 2200,
@@ -1291,7 +1370,7 @@
    "name": "點高雄熊",
    "when": {
     "event": "tap",
-    "target": "hot_bear"
+    "target": "bear"
    },
    "if": [],
    "do": [
@@ -1300,7 +1379,193 @@
      "text": "Look! It's Kaohsiung Bear. Say hello!",
      "zh": "高雄熊在跟你揮手，跟他說 Hello！",
      "motion": "wave",
-     "point": "hot_bear"
+     "point": "bear"
+    }
+   ]
+  },
+  {
+   "name": "找到monkey_3",
+   "when": {
+    "event": "tap",
+    "target": "monkey_3"
+   },
+   "if": [
+    {
+     "kind": "taps",
+     "target": "monkey_3",
+     "op": "==",
+     "value": 1
+    }
+   ],
+   "do": [
+    {
+     "do": "effect",
+     "target": "monkey_3",
+     "preset": "bounce",
+     "parallel": true
+    },
+    {
+     "do": "sound",
+     "name": "ding"
+    },
+    {
+     "do": "addVar",
+     "var": "找到的猴子",
+     "value": 1
+    },
+    {
+     "do": "message",
+     "text": "找到一隻猴子！"
+    }
+   ]
+  },
+  {
+   "name": "monkey_3又被點",
+   "when": {
+    "event": "tap",
+    "target": "monkey_3"
+   },
+   "if": [
+    {
+     "kind": "taps",
+     "target": "monkey_3",
+     "op": ">",
+     "value": 1
+    }
+   ],
+   "do": [
+    {
+     "do": "effect",
+     "target": "monkey_3",
+     "preset": "wiggle"
+    },
+    {
+     "do": "message",
+     "text": "這隻已經找過了"
+    }
+   ]
+  },
+  {
+   "name": "找到monkey_4",
+   "when": {
+    "event": "tap",
+    "target": "monkey_4"
+   },
+   "if": [
+    {
+     "kind": "taps",
+     "target": "monkey_4",
+     "op": "==",
+     "value": 1
+    }
+   ],
+   "do": [
+    {
+     "do": "effect",
+     "target": "monkey_4",
+     "preset": "bounce",
+     "parallel": true
+    },
+    {
+     "do": "sound",
+     "name": "ding"
+    },
+    {
+     "do": "addVar",
+     "var": "找到的猴子",
+     "value": 1
+    },
+    {
+     "do": "message",
+     "text": "找到一隻猴子！"
+    }
+   ]
+  },
+  {
+   "name": "monkey_4又被點",
+   "when": {
+    "event": "tap",
+    "target": "monkey_4"
+   },
+   "if": [
+    {
+     "kind": "taps",
+     "target": "monkey_4",
+     "op": ">",
+     "value": 1
+    }
+   ],
+   "do": [
+    {
+     "do": "effect",
+     "target": "monkey_4",
+     "preset": "wiggle"
+    },
+    {
+     "do": "message",
+     "text": "這隻已經找過了"
+    }
+   ]
+  },
+  {
+   "name": "找到monkey_5",
+   "when": {
+    "event": "tap",
+    "target": "monkey_5"
+   },
+   "if": [
+    {
+     "kind": "taps",
+     "target": "monkey_5",
+     "op": "==",
+     "value": 1
+    }
+   ],
+   "do": [
+    {
+     "do": "effect",
+     "target": "monkey_5",
+     "preset": "bounce",
+     "parallel": true
+    },
+    {
+     "do": "sound",
+     "name": "ding"
+    },
+    {
+     "do": "addVar",
+     "var": "找到的猴子",
+     "value": 1
+    },
+    {
+     "do": "message",
+     "text": "找到一隻猴子！"
+    }
+   ]
+  },
+  {
+   "name": "monkey_5又被點",
+   "when": {
+    "event": "tap",
+    "target": "monkey_5"
+   },
+   "if": [
+    {
+     "kind": "taps",
+     "target": "monkey_5",
+     "op": ">",
+     "value": 1
+    }
+   ],
+   "do": [
+    {
+     "do": "effect",
+     "target": "monkey_5",
+     "preset": "wiggle"
+    },
+    {
+     "do": "message",
+     "text": "這隻已經找過了"
     }
    ]
   }

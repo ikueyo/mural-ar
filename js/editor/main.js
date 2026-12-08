@@ -6,6 +6,7 @@ import * as sfx from '../sfx.js';
 import { h, field, row, sel, txt, num, chk, btn, multi, area } from './ui.js';
 import { ruleEditor, ruleSummary, stepEditor, STEP_TYPES } from './forms.js';
 import { MOTIONS, GUIDE_DEFAULTS } from '../guide.js';
+import { alignDialog, rebaseProject } from './align.js';
 
 const $ = (s) => document.querySelector(s);
 const E = window.E = {
@@ -384,13 +385,21 @@ async function changeBackground() {
   const f = await pickFile('image/*'); if (!f) return;
   const img = await createImageBitmap(f);
   const path = 'bg.' + extOf(f.name);
-  putFile(path, f);
-  const json = serialize(); json.canvas.background = path;
-  if (img.width !== json.canvas.width || img.height !== json.canvas.height) {
-    if (!confirm(`新背景的尺寸（${img.width}×${img.height}）和原本（${json.canvas.width}×${json.canvas.height}）不同。\n全畫布物件可能會對不齊，確定要換嗎？`)) return;
-    json.canvas.width = img.width; json.canvas.height = img.height;
+  const c = E.proj.canvas;
+  if (img.width !== c.width || img.height !== c.height) {
+    // 尺寸不同：先對齊，再把所有物件搬到新背景的座標
+    const oldImg = await new Promise((ok, no) => { const i = new Image(); i.onload = () => ok(i); i.onerror = no; i.src = url(c.background); }).catch(() => null);
+    const T = await alignDialog({ oldImg: oldImg || img, newImg: img, objects: E.proj.objects, oldSize: { w: c.width, h: c.height }, newSize: { w: img.width, h: img.height } });
+    if (!T) return;
+    if (T !== 'keep') {
+      const warn = await rebaseProject(E.proj, T, putFile);
+      if (warn.length) alert(warn.join('\n'));
+    }
   }
+  putFile(path, f);
+  const json = serialize(); json.canvas = { width: img.width, height: img.height, background: path };
   await openProject(json, E.files, E.dir, { keepUndo: true }); changed();
+  toast('已換上新背景，記得存檔');
 }
 
 // ---------- 右側屬性 ----------

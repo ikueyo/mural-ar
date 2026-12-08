@@ -135,3 +135,14 @@ body.editor .toast { bottom: 48px; }
 body.editor ::-webkit-scrollbar { width: 10px; height: 10px; }
 body.editor ::-webkit-scrollbar-thumb { background: #d6d0c3; border-radius: 6px; border: 2px solid var(--panel); }
 body.editor ::-webkit-scrollbar-track { background: transparent; }
+
+/* 換背景：疊圖對齊視窗 */
+.align-modal { position: fixed; inset: 0; background: #2b2f3a88; z-index: 50; display: flex; align-items: center; justify-content: center; }
+.align-box { background: var(--panel); border-radius: 14px; padding: 16px 18px; box-shadow: 0 12px 40px #0004; max-width: calc(100vw - 40px); max-height: calc(100vh - 40px); overflow: auto; }
+.align-box h3 { margin: 0 0 4px; } .align-box p { margin: 0 0 10px; }
+.align-cv { display: block; border-radius: 8px; cursor: grab; touch-action: none; box-shadow: 0 0 0 1px var(--line); }
+.align-cv:active { cursor: grabbing; }
+.align-bar { display: flex; flex-wrap: wrap; gap: 8px 12px; align-items: center; margin-top: 10px; }
+.align-bar label { display: inline-flex; gap: 4px; align-items: center; font-size: 13px; color: var(--ink-2); }
+.align-bar input[type=number] { width: 80px; }
+.align-bar.end { justify-content: flex-end; }

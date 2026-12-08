@@ -720,7 +720,9 @@ async function glbClips(blob) {
     const b = await blob.arrayBuffer(), dv = new DataView(b);
     if (dv.getUint32(0, true) !== 0x46546c67) return [];
     const len = dv.getUint32(12, true), json = JSON.parse(new TextDecoder().decode(new Uint8Array(b, 20, len)));
-    return (json.animations || []).map((a, i) => a.name || `動作 ${i + 1}`);
+    const clips = (json.animations || []).map((a, i) => a.name || `動作 ${i + 1}`);
+    clips.mq = (json.nodes || []).some((n) => /^mq_head$/.test(n.name || ''));   // Mural Quest 簡易骨架
+    return clips;
   } catch { return []; }
 }
 async function guideClips() {
@@ -766,7 +768,8 @@ function renderGuideProps(P) {
     const f = await pickFile('.glb,model/gltf-binary'); if (!f) return;
     const path = 'models/' + slug(f.name.replace(/\.glb$/i, '')) + '.glb';
     putFile(path, f); g.model = path; g.clips = {}; changed({ list: true }); draw3d();
-    const n = (await glbClips(f)).length; toast(n ? `已加入模型，裡面有 ${n} 個動作` : '已加入模型，但檔案裡沒有動作（會靜止不動）', 3200);
+    const c = await glbClips(f), n = c.length;
+    toast(n ? `已加入模型，裡面有 ${n} 個動作` : c.mq ? '已加入模型（有簡易骨架，動作由程式驅動）' : '已加入模型，沒有骨架動作，會整隻一起動', 3200);
   };
   const draw3d = async () => {
     box.innerHTML = '';
@@ -781,7 +784,7 @@ function renderGuideProps(P) {
       btn('移除', () => { delete g.model; changed({ list: true }); draw3d(); }, 'danger small')),
       row(field('模型轉向（度）', num(g.modelYaw ?? 0, set('modelYaw'), { placeholder: '0' })),
         field('著色', sel([['normal', '一般（有光影）'], ['flat', '原圖顏色（不打光）'], ['toon', '卡通']], g.look || 'normal', set('look')))),
-      h('p', { class: 'muted' }, clips.length ? `檔案裡的動作：${clips.join('、')}` : '這個模型沒有骨架動作，會用「整隻一起動」的方式表演：呼吸、說話時點頭、揮手時左右擺、指向時轉身、歡呼時跳起來轉一圈。想要手會揮、嘴會動，要先綁骨架（例如上傳到 Meshy 的 Auto Rigging）。'));
+      h('p', { class: 'muted' }, clips.length ? `檔案裡的動作：${clips.join('、')}` : clips.mq ? '這個模型有 Mural Quest 簡易骨架（頭、身體、手、腳）：揮手、指路、說話、歡呼、想一想、點頭都由程式驅動，不需要動畫檔。' : '這個模型沒有骨架動作，會用「整隻一起動」的方式表演：呼吸、說話時點頭、揮手時左右擺、指向時轉身、歡呼時跳起來轉一圈。想要手會揮、嘴會動，要先綁骨架（例如上傳到 Meshy 的 Auto Rigging）。'));
     if (clips.length) {
       g.clips ??= {};
       const auto = (m) => ({ idle: /idle|stand|breath|wait/i, talk: /talk|speak|chat|yes|nod/i, wave: /wave|hello|hi|greet/i, point: /point|show|punch/i,

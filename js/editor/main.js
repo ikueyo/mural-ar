@@ -157,20 +157,40 @@ $('#bOpen').onclick = async () => {
   } catch (e) { if (e.name !== 'AbortError') toast('開啟失敗：' + e.message); }
 };
 $('#bWeb').onclick = async () => {
-  if (!(await confirmDiscard())) return;
+  if (E.loadingWeb || !(await confirmDiscard())) return;
+  const bw = $('#bWeb'), prog = loadProgress();
+  E.loadingWeb = true; bw.disabled = true;
   try {
-    status('下載網站版本…');
+    prog('下載關卡設定…', 0);
     const json = await (await fetch(PROJECT_DIR + 'project.json', { cache: 'reload' })).json();
-    const files = new Map();
-    for (const p of filesOf(json)) {
-      if (p === 'project.json') continue;
-      const r = await fetch(PROJECT_DIR + p); if (r.ok) files.set(p, await r.blob());
-    }
+    const list = [...new Set(filesOf(json))].filter((p) => p && p !== 'project.json');
+    const files = new Map(); let done = 0;
+    // 同時下載（最多 6 個），背景圖和 3D 模型比較大，邊下載邊顯示進度
+    const queue = [...list];
+    await Promise.all(Array.from({ length: Math.min(6, queue.length) }, async () => {
+      while (queue.length) {
+        const p = queue.shift();
+        const r = await fetch(PROJECT_DIR + p).catch(() => null); if (r?.ok) files.set(p, await r.blob());
+        prog(`下載素材 ${++done} / ${list.length}`, done / list.length);
+      }
+    }));
+    prog('整理畫面…', 1);
     E.dirty = new Set(['project.json', ...files.keys()]);
     await openProject(json, files, null);
     toast('已載入網站版本；按「儲存」時請選一個資料夾存放');
-  } catch (e) { toast('載入失敗：' + e.message); }
+  } catch (e) { toast('載入失敗：' + e.message); status('載入失敗'); }
+  finally { prog(null); E.loadingWeb = false; bw.disabled = false; }
 };
+// 載入中：畫布中間顯示進度條，按鈕上也顯示
+function loadProgress() {
+  let box = $('#loadBox');
+  if (!box) { box = h('div', { id: 'loadBox', class: 'load-box' }, h('b', {}), h('div', { class: 'bar' }, h('i', {}))); $('.center').append(box); }
+  return (text, k) => {
+    if (text === null) { box.remove(); return; }
+    box.querySelector('b').textContent = '🌐 ' + text; box.querySelector('i').style.width = Math.round((k || 0) * 100) + '%';
+    status(text);
+  };
+}
 async function save() {
   if (!E.proj) return;
   try {

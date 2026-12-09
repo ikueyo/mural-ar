@@ -166,3 +166,10 @@ body.editor ::-webkit-scrollbar-track { background: transparent; }
 #previewDevice { font-size: 12px; padding: 2px 4px; border-radius: 6px; }
 /* 測試模式：照比例縮放的測試畫面四周不要露出後面的編輯畫布 */
 .emain.testing .ecanvas, .emain.testing .cbar { opacity: 0; pointer-events: none; }
+
+/* 載入網站版本的進度 */
+.load-box { position: absolute; left: 50%; top: 45%; transform: translate(-50%, -50%); z-index: 40; background: #fff; border: 1px solid var(--line); border-radius: 14px; padding: 18px 22px; min-width: 260px; box-shadow: 0 10px 30px #0002; text-align: center; }
+.load-box b { display: block; margin-bottom: 10px; font-size: 15px; }
+.load-box .bar { height: 8px; background: var(--panel-3, #eee); border-radius: 4px; overflow: hidden; }
+.load-box .bar i { display: block; height: 100%; width: 0; background: var(--accent); transition: width .2s; }
+.ebtn:disabled { opacity: .5; cursor: wait; }

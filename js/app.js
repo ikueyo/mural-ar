@@ -9,7 +9,6 @@ import * as sfx from './sfx.js';
 // 任務包的快取名稱（和 sw.js 相同）。名稱固定不變：更新程式時不用重新下載整包，
 // 有網路時會在背景自動檢查、只更新改過的檔案
 const CACHE = 'mural-pack';
-const GROUPS = 8;
 const CORE = [
   './', 'index.html', 'style.css', 'manifest.webmanifest', 'targets.html',
   'js/app.js', 'js/project.js', 'js/mural.js', 'js/runtime.js', 'js/steps.js', 'js/db.js', 'js/sfx.js', 'js/scan.js', 'js/guide.js', 'js/guide3d.js',
@@ -39,17 +38,9 @@ const say = (text, audio) => sfx.say(text, audio ? state.proj.url(audio) : null)
 const PREVIEW = new URLSearchParams(location.search).has('preview');
 
 // ---------- 首頁 ----------
-const pick = $('#groupPick');
-for (let i = 1; i <= GROUPS; i++) {
-  const b = document.createElement('button'); b.textContent = i;
-  b.onclick = async () => {
-    pick.querySelectorAll('button').forEach((x) => x.classList.toggle('on', x === b));
-    state.group = String(i); localStorage.setItem('group', state.group);
-    state.progress = (await db.get('progress:' + state.group)) || { levels: {} };
-    updateGo();
-  };
-  pick.appendChild(b);
-}
+// 不分組：一台 iPad 一份闖關紀錄（state.group 固定，只當作存檔的鍵）
+state.group = 'main';
+const progressReady = db.get('progress:main').then((p) => { state.progress = p || { levels: {} }; });
 async function packFiles() { return [...CORE, ...(await projectFiles())]; }
 async function packReady() {
   if (!('caches' in window)) return false;
@@ -59,7 +50,7 @@ async function packReady() {
     return true;
   } catch { return false; }
 }
-function updateGo() { $('#goBtn').disabled = !(state.group && state.ready); $('#skipScan').classList.toggle('hidden', !(state.group && state.ready)); }
+function updateGo() { $('#goBtn').disabled = !state.ready; $('#skipScan').classList.toggle('hidden', !state.ready); }
 
 // 下載任務包。quiet = 背景自動下載／更新，不鎖按鈕
 let downloading = null;
@@ -122,7 +113,7 @@ async function enterMural() {
   (await import('./scan.js')).stopScan?.();
   sessionStorage.setItem('entered', state.group);
   show('play');
-  $('#playGroup').textContent = PREVIEW ? '🧪 測試模式' : `第 ${state.group} 組`;
+  $('#playGroup').textContent = PREVIEW ? '🧪 測試模式' : `🧭 ${state.proj?.title?.zh || '行健萬里路'}`;
   if (!state.mural) {
     $('#loading').classList.remove('hidden');
     state.proj = await loadProject((k) => ($('#loadBar').style.width = k * 100 + '%'), state.source);
@@ -325,7 +316,7 @@ async function renderSummary() {
   const p = state.proj || await loadProject();
   state.proj ??= p;
   const done = p.levels.filter((l) => state.progress.levels[l.id]).length;
-  $('#sumTitle').textContent = `第 ${state.group} 組：${done} / ${p.levels.length} 關`;
+  $('#sumTitle').textContent = `闖關紀錄：${done} / ${p.levels.length} 關`;
   const words = p.levels.filter((l) => state.progress.levels[l.id] && l.reward?.word).map((l) => l.reward.word);
   $('#sumWords').textContent = words.length ? `收集到的單字：${words.join('、')}` : '';
   const rows = await Promise.all(p.levels.map(async (lv) => {
@@ -347,7 +338,7 @@ async function renderSummary() {
   }));
 }
 $('#resetBtn').onclick = async () => {
-  if (!(await confirmBox(`確定清除第 ${state.group} 組的闖關紀錄和錄音？`))) return;
+  if (!(await confirmBox('確定清除這台 iPad 的闖關紀錄和錄音？（換下一組學生前使用）'))) return;
   await db.clearGroup(state.group); state.progress = { levels: {} }; renderSummary(); if (state.mural) { refreshMarkers(); updateRouteHint(); }
 };
 
@@ -374,8 +365,7 @@ if (PREVIEW) {
   standaloneHint();
   state.ready = await packReady();
   if (state.ready) { $('#packBar').style.width = '100%'; $('#packMsg').textContent = '✅ 任務包已在這台 iPad 上，可以離線使用。'; $('#packBtn').textContent = '① 檢查更新'; }
-  const g = localStorage.getItem('group');
-  if (g) pick.children[Number(g) - 1]?.click();
+  await progressReady;
   updateGo();
   // 有網路就自動處理：還沒下載 → 自動下載；已經下載 → 背景檢查更新
   if (navigator.onLine) downloadPack({ refresh: state.ready }).then(() => ($('#packBtn').textContent = '① 檢查更新'));

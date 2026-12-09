@@ -190,7 +190,7 @@ body.editor ::-webkit-scrollbar-track { background: transparent; }
 .note.ok { background: #e9f6ec; border-color: #9fd2aa; color: #24643a; }
 .note.warn { background: #fff4d6; border-color: #e8c76a; color: #6b5310; }
 /* 🔊 試聽 */
-.with-listen { display: inline-flex; align-items: center; gap: 4px; flex: 1; min-width: 0; }
+.with-listen { display: inline-flex; align-items: center; gap: 4px; flex: 1 1 200px; min-width: 180px; }
 .with-listen input { flex: 1; min-width: 0; }
 .ebtn.listen { padding: 2px 6px; }
 /* 開始畫面 */

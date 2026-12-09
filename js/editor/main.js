@@ -4,7 +4,7 @@ import { Mural, IDLE_NAMES } from '../mural.js';
 import { Runtime } from '../runtime.js';
 import * as sfx from '../sfx.js';
 import { h, field, row, sel, txt, num, chk, btn, multi, area } from './ui.js';
-import { ruleEditor, ruleSummary, stepEditor, STEP_TYPES, dispName, ruleTitle, withListen } from './forms.js';
+import { ruleEditor, ruleSummary, stepEditor, STEP_TYPES, dispName, ruleTitle, withListen, audioIn } from './forms.js';
 import { checkProject } from './check.js';
 import { MOTIONS, GUIDE_DEFAULTS, Guide } from '../guide.js';
 import { alignDialog, rebaseProject } from './align.js';
@@ -44,6 +44,10 @@ function putFile(path, blob) {
   if (E.urls.has(path)) { URL.revokeObjectURL(E.urls.get(path)); E.urls.delete(path); }
   E.files.set(path, blob); E.dirty.add(path);
 }
+// 給表單用：選錄音檔、播放（forms.js 透過 E 呼叫）
+E.putFile = (path, blob) => putFile(path, blob);
+E.url = (path) => url(path);
+E.pickFile = (accept, multiple) => pickFile(accept, multiple);
 
 // ---------- 存檔格式 ----------
 const OBJ_KEYS = ['id', 'label', 'kind', 'image', 'x', 'y', 'w', 'h', 'visible', 'locked', 'idle', 'costumes', 'anim', 'button', 'shape', 'look'];
@@ -927,6 +931,7 @@ function renderGuideProps(P) {
     h('h4', {}, '進入壁畫時打招呼（選填）'),
     field('英文', withListen(txt(g.greet.text, (v) => { g.greet.text = v; changed(); }, { placeholder: "Hi! I'm Station Master Mikan." }))),
     field('中文字幕', txt(g.greet.zh, (v) => { g.greet.zh = v; changed(); }, { placeholder: '嗨！我是貓站長。' })),
+    field('錄音檔（選填，有就不用電腦語音）', audioIn(E, g.greet.audio, (v) => { g.greet.audio = v; changed(); })),
     field('打招呼的動作', sel(Object.entries(MOTIONS), g.greet.motion || 'wave', (v) => { g.greet.motion = v; changed(); })),
     h('div', { class: 'note' }, '學生點導覽角色時：如果「規則」裡有設定點它要做什麼，就照規則；沒有的話，它會唸出這一步的「提示」；在地圖上則提醒下一關。關卡步驟裡按「💡 提示」時，它也會出來說。'));
 

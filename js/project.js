@@ -135,7 +135,11 @@ export function filesOf(proj) {
     for (const a of o.onTap || []) f.push(a.audio);
   }
   const acts = [...(proj.rules || []).flatMap((r) => r.do || [])];
-  for (const l of proj.levels) for (const s of l.steps) { f.push(s.audio); acts.push(...(s.rules || []).flatMap((r) => r.do || [])); }
+  f.push(proj.guide?.greet?.audio);
+  for (const l of proj.levels) for (const s of l.steps) {
+    f.push(s.audio, s.listen?.audio, ...(s.rounds || []).map((r) => r.audio));
+    acts.push(...(s.rules || []).flatMap((r) => r.do || []));
+  }
   for (const a of acts) f.push(a.audio);
   return [...new Set(f.filter(Boolean))];
 }

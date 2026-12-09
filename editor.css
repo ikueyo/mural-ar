@@ -206,3 +206,5 @@ body.editor ::-webkit-scrollbar-track { background: transparent; }
 .step-rules { margin-top: 10px; border-top: 1px dashed var(--line); padding-top: 8px; }
 .step-rules summary { cursor: pointer; font-weight: 600; font-size: 13px; }
 .challenge-sec { border: 1px solid #f3b4b0; background: #fff7f6; border-radius: 10px; padding: 8px 10px; margin-top: 10px; }
+.audio-in { display: inline-flex; align-items: center; gap: 4px; }
+.audio-in input { min-width: 120px; }

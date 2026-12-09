@@ -164,3 +164,5 @@ body.editor ::-webkit-scrollbar-track { background: transparent; }
 .emain.testing .center { background: #2b2f3a; }
 .testframe.device { right: auto; bottom: auto; transform-origin: 0 0; border-radius: 14px; box-shadow: 0 0 0 6px #111, 0 10px 40px #0008; }
 #previewDevice { font-size: 12px; padding: 2px 4px; border-radius: 6px; }
+/* 測試模式：照比例縮放的測試畫面四周不要露出後面的編輯畫布 */
+.emain.testing .ecanvas, .emain.testing .cbar { opacity: 0; pointer-events: none; }

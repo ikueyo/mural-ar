@@ -158,8 +158,9 @@ export class Guide {
       const T = (x, y, k) => `translate(${x}px, ${y}px) scale(${k})`;
       const m = this.mapTo(s, d), peak = Math.min(m.y, 0) - d.h * 0.28;
       const fl = this.fly.animate([
-        { transform: T(m.x, m.y, m.k * 0.7), opacity: 0.2, offset: 0 },
-        { transform: T(m.x, m.y - s.h * 0.1, m.k * 1.1), opacity: 1, offset: 0.18, easing: 'ease-out' },
+        // 不用透明度淡入：白邊濾鏡＋半透明的 3D 畫布，GPU 會畫出一塊粉紫色方框；改成從閃光中心由小變大
+        { transform: T(m.x + (m.k * d.w * 0.35), m.y + (m.k * d.h * 0.35), m.k * 0.3), offset: 0 },
+        { transform: T(m.x, m.y - s.h * 0.1, m.k * 1.1), offset: 0.18, easing: 'ease-out' },
         { transform: T(m.x * 0.45, peak, 1.16), offset: 0.58, easing: 'ease-in' },
         { transform: T(0, 0, 1), offset: 1 },
       ], { duration: 1150, easing: 'cubic-bezier(.4,0,.3,1)' });
@@ -254,8 +255,9 @@ export class Guide {
     await this.fly.animate([
       { transform: 'translate(0,0) scale(1)' },
       { transform: `translate(${(m ? m.x : 0) * 0.5}px, ${-d.h * 0.2}px) scale(1.08)`, offset: 0.4 },
-      { transform: m ? `translate(${m.x}px, ${m.y}px) scale(${m.k * 1.05})` : end, opacity: 1, offset: 0.85 },
-      { transform: m ? `translate(${m.x}px, ${m.y}px) scale(${m.k * 0.7})` : end, opacity: 0.1 },
+      { transform: m ? `translate(${m.x}px, ${m.y}px) scale(${m.k * 1.05})` : end, offset: 0.8 },
+      // 縮進壁畫裡（不淡出，理由同上）
+      { transform: m ? `translate(${m.x + m.k * d.w * 0.4}px, ${m.y + m.k * d.h * 0.4}px) scale(${m.k * 0.2})` : end },
     ], { duration: 900, easing: 'cubic-bezier(.5,0,.4,1)' }).finished.catch(() => {});
     stopTrail();
     this.fly.classList.add('hidden'); this.layer.classList.remove('active');

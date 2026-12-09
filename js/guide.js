@@ -3,7 +3,7 @@
 // - 3D：project.guide.model 設了 GLB 檔，就換成 3D 模型（飛出時從 2D 圖淡成 3D）
 import * as sfx from './sfx.js';
 
-export const MOTIONS = { talk: '說話', wave: '揮手', point: '指向', cheer: '歡呼', think: '想一想', nod: '點頭' };
+export const MOTIONS = { talk: '說話', wave: '揮手', point: '指向', cheer: '歡呼', think: '想一想', nod: '點頭', jump: '跳躍', fall: '落下', spin: '轉一圈' };
 export const GUIDE_DEFAULTS = { dock: 'left', size: 46, leave: 'hide', returnAfter: 6, autoHint: 2, stay: false };
 
 const CJK = /[㐀-鿿]/;
@@ -21,6 +21,16 @@ const ACT = {
     { transform: 'translateY(0) scale(1.05,0.94)', offset: 0.55 }, { transform: 'translateY(-9%) scale(1)', offset: 0.75 }, { transform: 'translateY(0) scale(1)' }], { duration: 1100 }],
   think: [[{ transform: 'rotate(0)' }, { transform: 'rotate(-6deg)', offset: 0.25 }, { transform: 'rotate(-6deg)', offset: 0.8 }, { transform: 'rotate(0)' }], { duration: 1600 }],
   nod: [[{ transform: 'scale(1,1)' }, { transform: 'scale(1.02,0.95)' }, { transform: 'scale(1,1)' }, { transform: 'scale(1.02,0.95)' }, { transform: 'scale(1,1)' }], { duration: 900 }],
+  jump: [[{ transform: 'translateY(0) scale(1,1)' }, { transform: 'translateY(0) scale(1.08,0.9)', offset: 0.22 }, { transform: 'translateY(-26%) scale(0.96,1.06)', offset: 0.5, easing: 'ease-in' },
+    { transform: 'translateY(0) scale(1.07,0.92)', offset: 0.74 }, { transform: 'translateY(0) scale(1,1)' }], { duration: 1100 }],
+  fall: [[{ transform: 'translateY(-38%) scale(0.97,1.04)', opacity: 0.3, easing: 'ease-in' }, { transform: 'translateY(0) scale(1,1)', opacity: 1, offset: 0.8 },
+    { transform: 'translateY(0) scale(1.1,0.88)', offset: 0.9 }, { transform: 'translateY(0) scale(1,1)' }], { duration: 900 }],
+  spin: [[{ transform: 'scaleX(1)' }, { transform: 'scaleX(-1)' }, { transform: 'scaleX(1)' }], { duration: 700 }],
+};
+// 3D 時，跳躍／落下的上下位移用畫面元素做（3D 畫布只有站長那麼大，往上跳會被切到頭）
+const LIFT = {
+  jump: [[{ transform: 'translateY(0)' }, { transform: 'translateY(0)', offset: 0.26 }, { transform: 'translateY(-26%)', offset: 0.5, easing: 'ease-in' }, { transform: 'translateY(0)', offset: 0.72 }, { transform: 'translateY(0)' }], { duration: 1100 }],
+  fall: [[{ transform: 'translateY(-38%)', easing: 'ease-in' }, { transform: 'translateY(0)', offset: 0.8 }, { transform: 'translateY(0)' }], { duration: 900 }],
 };
 
 export class Guide {
@@ -98,6 +108,8 @@ export class Guide {
     c.getContext('2d').drawImage(src, 0, 0);
     c.style.opacity = 1;
   }
+  // 有 3D 時把 2D 圖整個藏起來（只設透明度 0 的話，iPad／電腦的 GPU 在飛行時會透出一塊粉紫色的方框）
+  show2d(on) { const c = this.act.querySelector('canvas.g-2d'); if (c) { c.style.opacity = on ? 1 : 0; c.style.display = on ? '' : 'none'; } }
   async ensure3d() {
     if (!this.cfg.model || this.view3d === null) return null;
     if (this.view3d) return this.view3d;
@@ -118,7 +130,7 @@ export class Guide {
       this._flight = (async () => {
         const v3 = await this.ensure3d(), d = this.dock();
         this.draw2d(); this.place(d); this.placeShadow(d); this.shadow.style.opacity = 1;
-        this.act.querySelector('.g-2d').style.opacity = v3 ? 0 : 1;
+        this.show2d(!v3);
         if (v3) { v3.resize(d.w, d.h); v3.canvas.style.opacity = 1; v3.start(); v3.play('idle'); }
         this.obj.el.classList.add(this.cfg.leave === 'ghost' ? 'guide-ghost' : 'guide-away');
         this.fly.classList.remove('hidden'); this.layer.classList.add('active');
@@ -134,7 +146,7 @@ export class Guide {
       const v3 = await this.ensure3d();
       const d = this.dock(), s = this.source() || { left: d.left, top: this.hostRect().height + 20, w: d.w, h: d.h };
       this.draw2d(); this.place(d);
-      this.act.querySelector('.g-2d').style.opacity = v3 ? 0 : 1;   // 有 3D：一跳出來就是 3D
+      this.show2d(!v3);   // 有 3D：一跳出來就是 3D
       if (v3) { v3.resize(d.w, d.h); v3.canvas.style.opacity = 1; v3.start(); v3.play('spin'); }
       const cx = s.left + s.w / 2, cy = s.top + s.h / 2;
       // 1. 閃光：光圈、星星爆開，壁畫原位變空
@@ -152,6 +164,8 @@ export class Guide {
         { transform: T(0, 0, 1), offset: 1 },
       ], { duration: 1150, easing: 'cubic-bezier(.4,0,.3,1)' });
       const stopTrail = this.trail(1100);
+      // 3D：跳出來時轉一圈，過了最高點改成「落下」（手腳亂揮），落地時剛好壓扁
+      if (v3) setTimeout(() => this.state === 'flying' && v3.play('fall', false, 620), 600);
       this.shadow.style.opacity = 0; this.placeShadow(d);
       this.shadow.animate([{ opacity: 0, transform: 'scale(.3)' }, { opacity: 1, transform: 'scale(1)' }], { duration: 400, delay: 800, fill: 'forwards' });
       await fl.finished.catch(() => {});
@@ -229,8 +243,10 @@ export class Guide {
     this.hideBubble(); sfx.stopSpeech(); this.mural.highlight([]);
     const d = this._dock || this.dock(), s = this.source();
     this._idle?.cancel();
+    // 跳回壁畫：先蹲下蓄力再起跳（3D 做「跳躍」動作的前段），空中轉一圈
+    if (this.view3d) { this.view3d.play('jump', false, 1000); await wait(240); this.view3d.play('spin', false, 900); }
+    else await this.act.animate([{ transform: 'scale(1,1)' }, { transform: 'scale(1.08,0.9)' }], { duration: 220, fill: 'forwards' }).finished.then((a) => a.cancel(), () => {});
     sfx.popBack();
-    this.view3d?.play('spin');
     const stopTrail = this.trail(800);
     this.shadow.animate([{ opacity: 1 }, { opacity: 0 }], { duration: 250, fill: 'forwards' });
     const m = s && this.mapTo(s, d);
@@ -293,7 +309,10 @@ export class Guide {
       this._act = el.animate(a[0], { ...a[1], easing: 'ease-in-out', iterations: loop ? Infinity : a[1].iterations || 1 });
       return;
     }
-    if (this.view3d) return this.view3d.play(name, loop);
+    if (this.view3d) {
+      if (LIFT[name]) { this._lift?.cancel(); this._lift = this.act.animate(LIFT[name][0], LIFT[name][1]); }
+      return this.view3d.play(name, loop);
+    }
     const a = ACT[name]; if (!a) return;
     this._act?.cancel();
     this._act = this.act.animate(a[0], { ...a[1], easing: 'ease-in-out', iterations: loop ? Infinity : a[1].iterations || 1 });

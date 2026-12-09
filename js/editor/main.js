@@ -80,6 +80,8 @@ async function openProject(json, files, dir, { keepUndo = false, selectId } = {}
     onDragging: (o) => updateXYFields(o),
     onMoved: (o) => { o.home = { ...o.home, x: o.x, y: o.y }; changed(); },
     onView: () => { E.guide?.relayout(); placeIpadFrame(); },
+    // 標籤照「選的螢幕」上的實際比例畫（跟著壁畫縮放），才看得出在學生畫面上會不會擋到東西
+    markerInv: () => { const D = devSize(); return 1 / Math.min(D.w / E.proj.canvas.width, D.h / E.proj.canvas.height); },
     onMarkerMoved: (lm, at) => { lm.marker = at; select({ type: 'landmark', id: lm.id }); changed(); toast(`已移動「${lm.name?.zh || lm.id}」的標籤`); },
   });
   E.mural.setPanLock(!E.freePan);
@@ -252,7 +254,7 @@ $('#bFit').onclick = () => E.mural?.fitAll();
 function setDevice(v) {
   E.device = v; localStorage.setItem('mq-device', v);
   for (const id of ['#testDevice', '#previewDevice']) $(id).value = v;
-  fitTestFrame(); if (E.guide) { E.guide.relayout(); placeIpadFrame(); }
+  fitTestFrame(); E.mural?.apply(); if (E.guide) { E.guide.relayout(); placeIpadFrame(); }
 }
 for (const id of ['#testDevice', '#previewDevice']) {
   const el = $(id); el.append(...Object.entries(DEVICES).filter(([k]) => id === '#testDevice' || k !== 'fill').map(([k, d]) => h('option', { value: k }, id === '#previewDevice' ? d.short : d.name)));
@@ -486,6 +488,7 @@ function renderProjectProps(P) {
     field('中文標題', txt(p.title?.zh, (v) => { p.title = { ...p.title, zh: v }; changed(); })),
     field('英文標題', txt(p.title?.en, (v) => { p.title = { ...p.title, en: v }; changed(); })),
     field('畫布尺寸', h('span', { class: 'muted' }, `${p.canvas.width} × ${p.canvas.height}（跟背景圖一樣）`)),
+    field('地標標籤大小（全部）', pctSlider(p.canvas.markerSize ?? 100, (v) => { p.canvas.markerSize = v; refreshMarkers(); changed({ markers: false }); })),
     field('掃描辨識圖張數', num(p.entry?.targetCount, (v) => { p.entry = { ...p.entry, targetCount: v }; changed(); })),
     h('div', { class: 'note' }, '點畫布上的物件、或左側清單的項目來編輯。物件素材請用「跟背景同尺寸、物件留在原位的透明 PNG」，匯入後會自動對齊。'));
 }
@@ -593,18 +596,27 @@ function removeObject(o) {
   E.sel = null; changed({ list: true, props: true });
 }
 
+// 百分比滑桿（含數字）
+function pctSlider(value, onInput, { min = 50, max = 200, step = 5 } = {}) {
+  const out = h('b', { class: 'pct' }, value + '%');
+  const r = h('input', { type: 'range', min, max, step, value, oninput: () => { out.textContent = r.value + '%'; onInput(Number(r.value)); } });
+  return h('span', { class: 'slider' }, r, out);
+}
 function renderLandmarkProps(P, lm) {
   if (!lm) return;
   const p = E.proj;
   P.append(h('h3', {}, '📍 地標', btn('刪除', () => { if (!confirm('確定刪除這個地標？')) return; p.landmarks.splice(p.landmarks.indexOf(lm), 1); E.sel = null; changed({ list: true, props: true }); }, 'danger small')),
     row(field('中文名稱', txt(lm.name?.zh, (v) => { lm.name = { ...lm.name, zh: v }; changed(); renderListSoon(); })), field('英文名稱', txt(lm.name?.en, (v) => { lm.name = { ...lm.name, en: v }; changed(); }))),
-    field('包含哪些物件（點地標時畫面會放大到這些物件）', multi(p.objects.map((o) => [o.id, o.label?.zh || o.id]), lm.objects, (v) => { lm.objects = v; E.mural.highlight(v); changed(); })),
+    field('包含哪些物件（選取地標時會標示出來）', multi(p.objects.map((o) => [o.id, o.label?.zh || o.id]), lm.objects, (v) => { lm.objects = v; E.mural.highlight(v); changed(); })),
     field('連到哪一關', sel([['', '（還沒有）'], ...p.levels.map((l) => [l.id, l.title?.zh || l.id])], lm.level, (v) => {
       lm.level = v; const lv = p.levelById[v]; if (lv) lv.landmark = lm.id; changed();
     })),
     field('地圖標記位置', row(h('span', { class: 'muted' }, lm.marker ? `(${lm.marker.join(', ')})` : '自動（物件範圍上方）'),
       btn('📍 在畫面上選', async () => { const pt = await E.pick('點一下標記要放的位置'); if (pt) { lm.marker = [pt.x, pt.y]; changed({ props: true }); } }, 'small'),
-      lm.marker ? btn('改回自動', () => { delete lm.marker; changed({ props: true }); }, 'small') : null)));
+      lm.marker ? btn('改回自動', () => { delete lm.marker; changed({ props: true }); }, 'small') : null)),
+    field('標籤大小（也可以直接在畫面上拖曳標籤移動）', row(
+      pctSlider(lm.markerSize ?? p.canvas.markerSize ?? 100, (v) => { lm.markerSize = v; refreshMarkers(); changed({ markers: false }); }),
+      lm.markerSize != null ? btn('跟全部一樣', () => { delete lm.markerSize; refreshMarkers(); changed({ props: true }); }, 'small') : null)));
 }
 
 function renderLevelProps(P, lv) {

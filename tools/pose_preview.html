@@ -1,0 +1,28 @@
+<!doctype html>
+<meta charset="utf-8">
+<title>導覽角色動作預覽</title>
+<script type="importmap">{ "imports": { "three": "../vendor/three.module.js", "three/addons/": "../vendor/addons/" } }</script>
+<style>
+  body { font: 14px system-ui, sans-serif; background: #f4f2ec; margin: 16px; }
+  table { border-collapse: collapse; } td, th { padding: 4px; text-align: center; } th { font-weight: 600; }
+  img { width: 150px; height: 183px; background: #dfe8f3; border-radius: 8px; display: block; }
+</style>
+<h3>導覽角色動作預覽（每列一個動作，左到右是動作進度）</h3>
+<table id="t"></table>
+<script type="module">
+  import { createModelView } from '../js/guide3d.js';
+  const q = new URLSearchParams(location.search);
+  const model = q.get('model') || '../projects/boai/models/mikan.glb';
+  const motions = (q.get('m') || 'idle,talk,wave,point,cheer,think,nod,spin,jump,fall').split(',');
+  const ks = [0.1, 0.25, 0.4, 0.55, 0.7, 0.85];
+  const v = await createModelView(model, { modelYaw: 0, look: 'normal' });
+  v.resize(300, 366);
+  const t = document.getElementById('t');
+  t.innerHTML = '<tr><th></th>' + ks.map((k) => `<th>${Math.round(k * 100)}%</th>`).join('') + '</tr>';
+  for (const m of motions) {
+    const tr = document.createElement('tr'); tr.innerHTML = `<th>${m}</th>`;
+    for (const k of ks) { v.seek(m, k, 10 + k); const img = new Image(); img.src = v.canvas.toDataURL(); const td = document.createElement('td'); td.append(img); tr.append(td); }
+    t.append(tr);
+  }
+  document.body.dataset.done = '1';
+</script>

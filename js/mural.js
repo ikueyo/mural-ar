@@ -152,7 +152,8 @@ export class Mural {
   minScale() { const v = this.view(); return Math.min(v.w / this.W, v.h / this.H); }
   apply() {
     this.world.style.transform = `translate(${this.tx}px, ${this.ty}px) scale(${this.s})`;
-    this.world.style.setProperty('--inv', 1 / this.s);
+    // --inv：標籤等「固定螢幕大小」的東西要抵銷的縮放；編輯器可改成模擬學生螢幕上的實際比例
+    this.world.style.setProperty('--inv', this.opts.markerInv?.() ?? 1 / this.s);
     this.opts.onView?.();
   }
   clamp() {
@@ -317,6 +318,8 @@ export class Mural {
       const b = m.landmark.bbox, at = m.landmark.marker;
       const d = document.createElement('button');
       d.className = `marker ${m.state}`;
+      // 標籤大小：個別地標設定 > 全部標籤設定 > 100%
+      d.style.setProperty('--mk', (m.landmark.markerSize ?? this.proj.canvas?.markerSize ?? 100) / 100);
       d.style.left = (at ? at[0] : (b.x + b.x2) / 2) + 'px'; d.style.top = (at ? at[1] : b.y) + 'px';
       d.innerHTML = `<span class="pin">${m.state === 'done' ? '✅' : m.state === 'locked' ? '🔒' : '📍'}</span><span class="lbl">${m.landmark.name?.zh || ''}</span>`;
       d._landmark = m.landmark;

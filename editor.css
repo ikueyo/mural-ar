@@ -173,3 +173,8 @@ body.editor ::-webkit-scrollbar-track { background: transparent; }
 .load-box .bar { height: 8px; background: var(--panel-3, #eee); border-radius: 4px; overflow: hidden; }
 .load-box .bar i { display: block; height: 100%; width: 0; background: var(--accent); transition: width .2s; }
 .ebtn:disabled { opacity: .5; cursor: wait; }
+
+/* 百分比滑桿 */
+.slider { display: inline-flex; align-items: center; gap: 8px; flex: 1; min-width: 180px; }
+.slider input[type=range] { flex: 1; accent-color: var(--accent); }
+.slider .pct { min-width: 46px; text-align: right; font-variant-numeric: tabular-nums; }

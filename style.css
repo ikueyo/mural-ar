@@ -79,7 +79,7 @@ h1 { margin: 6px 0 4px; font-size: 40px; letter-spacing: .08em; }
 @keyframes hintGlow { 50% { filter: drop-shadow(0 0 2px #fff) drop-shadow(0 0 4px #ffd54a); } }
 
 .markers { position: absolute; inset: 0; pointer-events: none; }
-.marker { position: absolute; transform: translate(-50%, -100%) scale(var(--inv, 1)); transform-origin: 50% 100%; pointer-events: auto;
+.marker { position: absolute; transform: translate(-50%, -100%) scale(calc(var(--inv, 1) * var(--mk, 1))); transform-origin: 50% 100%; pointer-events: auto;
   background: var(--paper); border: 3px solid var(--orange); border-radius: 22px; padding: 6px 14px 6px 8px; display: flex; align-items: center; gap: 6px;
   font-size: 18px; font-weight: 800; color: var(--navy); box-shadow: 0 4px 14px #0007; white-space: nowrap; animation: bob 2.4s ease-in-out infinite; }
 .marker.done { border-color: var(--green); animation: none; }

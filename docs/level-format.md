@@ -115,7 +115,7 @@ projects/boai/
 | `say` | `text`、`audio` | 說英文（有錄音檔就播錄音，沒有就用 iPad 內建語音） |
 | `sound` | `name` | 音效：`ding`、`buzz`、`bell`、`chime`、`roar`、`stamp` |
 | `message` | `text` | 跳出一段訊息 |
-| `guideSay` | `text`、`zh`、`motion`、`point`、`audio`、`speak` | 導覽角色跳出來說話：`text` 英文（會唸出來）、`zh` 中文字幕、`motion` 動作（`talk` 說話、`wave` 揮手、`point` 指向、`cheer` 歡呼、`think` 想一想、`nod` 點頭）、`point` 說話時指著哪個物件（物件會發光）；`speak: false` 不唸 |
+| `guideSay` | `text`、`zh`、`motion`、`point`、`audio`、`speak` | 導覽角色跳出來說話：`text` 英文（會唸出來）、`zh` 中文字幕、`motion` 動作（`talk` 說話、`wave` 揮手、`point` 指向、`cheer` 歡呼、`think` 想一想、`nod` 點頭、`jump` 跳躍、`fall` 落下、`spin` 轉一圈）、`point` 說話時指著哪個物件（物件會發光）；`speak: false` 不唸 |
 | `guideIn`、`guideOut` | — | 導覽角色跳出來／回到壁畫 |
 | `setVar`、`addVar` | `var`、`value` | 設定變數、對變數做加減 |
 | `wait` | `ms` | 等待 |
@@ -202,3 +202,13 @@ anims/…          ← 用到的去背動畫
 
 - `level.guideHome: true`：這一關導覽角色回到壁畫裡（2D），說話時在壁畫上原位冒泡泡；離開這關後，若 `guide.stay` 就再跳出來。
 - 開啟關卡時壁畫不拉近，整面放進面板旁的空間；`guide.stay` 且橫放時壁畫靠上，下方空間留給導覽角色站。
+
+### 地標標籤大小
+
+- `canvas.markerSize`：所有地標標籤的大小（%，預設 100）。
+- `landmark.markerSize`：個別地標的標籤大小（%），有設定就優先。
+- 學生畫面上標籤是固定的螢幕大小；編輯器會照「螢幕」選單（平板／電腦）換算成實際比例顯示。
+
+### 導覽角色動作預覽
+
+`tools/pose_preview.html`：用瀏覽器開啟（需經由網頁伺服器），會列出每個動作在不同進度的樣子，調整動作時用來檢查有沒有破圖。可加 `?m=jump,fall` 只看部分動作、`?model=...` 換模型。

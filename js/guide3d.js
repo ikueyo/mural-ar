@@ -66,13 +66,14 @@ export async function createModelView(url, cfg = {}) {
   const actions = Object.fromEntries(gltf.animations.map((a) => [a.name, mixer.clipAction(a)]));
   let current = null;
   const hasIdle = !!(clipFor(names, 'idle', cfg.clips) || names[0]);
-  const PROC_MS = { wave: 1300, point: 1700, cheer: 1300, think: 1900, nod: 1000, spin: 1100 };
+  const STAND = 0.42;                                  // 手放下來的角度（弧度）
+  const PROC_MS = { wave: 1300, point: 1700, cheer: 1300, think: 1900, nod: 1000, spin: 1100, jump: 1100, fall: 900 };
   let proc = { name: 'idle' };
-  const play = (motion, loop = false) => {
+  const play = (motion, loop = false, ms = 0) => {
     const name = clipFor(names, motion, cfg.clips) || (motion === 'idle' ? names[0] : null);
     const next = name && actions[name];
     // 沒有這個骨架動作：改用整隻一起動的程式動作
-    proc = !next && motion !== 'idle' ? { name: motion, t0: clock.elapsedTime, dur: (PROC_MS[motion] || 1000) / 1000, loop: loop || motion === 'talk' } : { name: 'idle' };
+    proc = !next && motion !== 'idle' ? { name: motion, t0: clock.elapsedTime, dur: (ms || PROC_MS[motion] || 1000) / 1000, loop: loop || motion === 'talk' } : { name: 'idle' };
     if (!next) { if (motion !== 'idle' && current) play.idleClip(); return; }
     const once = motion !== 'idle' && !loop;
     next.reset(); next.setLoop(once ? THREE.LoopOnce : THREE.LoopRepeat, Infinity); next.clampWhenFinished = once;
@@ -102,7 +103,9 @@ export async function createModelView(url, cfg = {}) {
     if (proc.loop) k %= 1; else if (k >= 1) { proc = { name: 'idle' }; k = 0; }
     const e = Math.sin(Math.PI * k), en = env(k);
     // 骨頭角度（x：往前／後、y：左右轉、z：側邊舉起）
-    const B = { head: [0, 0, 0], spine: [0, 0, 0], upperarm_L: [0, 0, 0], forearm_L: [0, 0, 0], upperarm_R: [0, 0, 0], forearm_R: [0, 0, 0] };
+    const B = { head: [0, 0, 0], spine: [0, 0, 0], hips: [0, 0, 0], leg_L: [0, 0, 0], leg_R: [0, 0, 0], upperarm_L: [0, 0, 0], forearm_L: [0, 0, 0], upperarm_R: [0, 0, 0], forearm_R: [0, 0, 0] };
+    // 手正在做動作的程度（0～1）：沒在用的手就放下來，回到自然站姿
+    const busy = { L: 0, R: 0 };
     const arm = (n, up, fwd = 0, bend = 0, fbend = 0) => { const g = sgn(n); B['upperarm_' + n][2] += g * up; B['upperarm_' + n][0] -= fwd; B['forearm_' + n][2] += g * bend; B['forearm_' + n][0] -= fbend; };
     if (rigged) {
       // 待機：呼吸、偶爾左右看、手輕輕擺
@@ -113,24 +116,24 @@ export async function createModelView(url, cfg = {}) {
     switch (proc.name) {
       case 'talk':
         py += 0.015 * Math.abs(Math.sin(t * 8));
-        if (rigged) { B.head[0] += 0.1 * Math.sin(t * 8); B.head[2] += 0.05 * Math.sin(t * 4); arm(S, 0.25 + 0.15 * Math.sin(t * 4), 0.2, 0.3 * Math.sin(t * 4)); }
+        if (rigged) { B.head[0] += 0.1 * Math.sin(t * 8); B.head[2] += 0.05 * Math.sin(t * 4); arm(S, 0.25 + 0.15 * Math.sin(t * 4), 0.2, 0.3 * Math.sin(t * 4)); busy[S] = 1; }
         else { rx += 0.03 * Math.sin(t * 8); rz += 0.02 * Math.sin(t * 4); }
         break;
       case 'wave':
-        if (rigged) { arm(S, 1.6 * en, 0.2 * en, 0.5 * Math.sin(k * Math.PI * 6) * en); B.head[2] -= sgn(S) * 0.12 * en; rz -= side * 0.04 * en; py += 0.02 * e; }
+        if (rigged) { busy[S] = en; arm(S, 1.6 * en, 0.2 * en, 0.5 * Math.sin(k * Math.PI * 6) * en); B.head[2] -= sgn(S) * 0.12 * en; rz -= side * 0.04 * en; py += 0.02 * e; }
         else { rz += 0.14 * Math.sin(k * Math.PI * 4) * e; py += 0.03 * e; }
         break;
       case 'point':
-        if (rigged) { arm(S, 1.15 * en, 0.25 * en, 0.15 * en); B.head[1] += side * 0.35 * en; ry += side * 0.2 * en; }
+        if (rigged) { busy[S] = en; arm(S, 1.15 * en, 0.25 * en, 0.15 * en); B.head[1] += side * 0.35 * en; ry += side * 0.2 * en; }
         else { ry += side * 0.55 * en; rz -= side * 0.08 * en; }
         break;
       case 'cheer':
         py += 0.2 * Math.abs(Math.sin(k * Math.PI * 2));
         if (!rigged) ry += k * Math.PI * 2;                         // 有骨架時正面舉雙手跳，看得比較清楚
-        if (rigged) { arm('L', 1.75 * en, 0.1 * en, 0.3 * Math.sin(k * Math.PI * 8) * en); arm('R', 1.75 * en, 0.1 * en, 0, 0.3 * Math.sin(k * Math.PI * 8) * en); B.head[0] -= 0.12 * en; }
+        if (rigged) { busy.L = busy.R = en; arm('L', 1.75 * en, 0.1 * en, 0.3 * Math.sin(k * Math.PI * 8) * en); arm('R', 1.75 * en, 0.1 * en, 0, 0.3 * Math.sin(k * Math.PI * 8) * en); B.head[0] -= 0.12 * en; }
         break;
       case 'think':
-        if (rigged) { arm(O, -0.3 * en, 1.4 * en, 0, 1.3 * en); B.head[2] += sgn(O) * -0.16 * en; B.head[0] += 0.06 * en; ry -= side * 0.15 * en; }
+        if (rigged) { busy[O] = en; arm(O, -0.3 * en, 1.4 * en, 0, 1.3 * en); B.head[2] += sgn(O) * -0.16 * en; B.head[0] += 0.06 * en; ry -= side * 0.15 * en; }
         else { rz += 0.13 * en; ry -= side * 0.3 * en; }
         break;
       case 'nod':
@@ -139,9 +142,35 @@ export async function createModelView(url, cfg = {}) {
         break;
       case 'spin':                                                   // 跳出／飛回時轉一圈
         ry += (1 - Math.pow(1 - k, 3)) * Math.PI * 2;
-        if (rigged) { arm('L', 0.6 * e); arm('R', 0.6 * e); }
+        if (rigged) { busy.L = busy.R = e; arm('L', 0.6 * e); arm('R', 0.6 * e); B.leg_L[0] += 0.25 * e; B.leg_R[0] -= 0.25 * e; }
         break;
+      case 'jump': {                                                 // 跳躍：蹲下蓄力 → 起跳舉手 → 落地壓扁 → 站好
+        const crouch = k < 0.22 ? Math.sin((k / 0.22) * Math.PI / 2) : k < 0.3 ? 1 - (k - 0.22) / 0.08 : 0;
+        const air = k >= 0.28 && k < 0.72 ? Math.sin(((k - 0.28) / 0.44) * Math.PI) : 0;
+        const land = k >= 0.72 && k < 0.9 ? Math.sin(((k - 0.72) / 0.18) * Math.PI) : 0;
+        sy -= 0.1 * crouch + 0.08 * land; sxz += 0.06 * crouch + 0.05 * land; py += 0.05 * air;   // 往上跳的位移由畫面元素負責（不會被 3D 畫布切到頭）
+        rx += 0.08 * crouch - 0.06 * air;
+        if (rigged) {
+          busy.L = busy.R = Math.max(crouch, air, land);
+          arm('L', -0.2 * crouch + 1.5 * air, -0.4 * crouch + 0.2 * air, 0.4 * air); arm('R', -0.2 * crouch + 1.5 * air, -0.4 * crouch + 0.2 * air, 0.4 * air);
+          B.leg_L[0] += 0.3 * air; B.leg_R[0] -= 0.15 * air; B.spine[0] += 0.12 * crouch - 0.08 * air; B.head[0] += 0.1 * crouch - 0.12 * air;
+        }
+        break;
+      }
+      case 'fall': {                                                 // 落下：從高處掉下來，手腳亂揮，最後落地壓扁
+        const f = Math.min(1, k / 0.8), land = k >= 0.8 ? Math.sin(((k - 0.8) / 0.2) * Math.PI) : 0, fe = env(f, 0.15) * (1 - land);
+        sy -= 0.12 * land; sxz += 0.08 * land; rx -= 0.1 * fe;
+        if (rigged) {
+          busy.L = busy.R = Math.max(fe, land);
+          arm('L', 1.3 * fe + 0.3 * land, 0.15 * fe, 0.5 + 0.3 * Math.sin(t * 22) * fe); arm('R', 1.3 * fe + 0.3 * land, 0.15 * fe, 0.5 + 0.3 * Math.sin(t * 22 + 1.3) * fe);
+          B.leg_L[0] += 0.35 * Math.sin(t * 18) * fe; B.leg_R[0] -= 0.35 * Math.sin(t * 18) * fe;
+          B.head[0] -= 0.18 * fe; B.spine[0] += 0.1 * land;
+        }
+        break;
+      }
     }
+    // 自然站姿：沒在做動作的手放下來貼近身體、手肘微彎（模型原本是手張開的 A 字形）
+    if (rigged) for (const n of ['L', 'R']) { const r = 1 - Math.min(1, busy[n]); arm(n, -STAND * r, 0.05 * r, 0, 0.18 * r); }
     rig.rotation.set(rx, ry, rz); rig.position.y = py; rig.scale.set(sxz, sy, sxz);
     if (rigged) for (const [n, [x, y, z]] of Object.entries(B)) bones[n]?.rotation.set(x, y, z);
   };
@@ -160,8 +189,10 @@ export async function createModelView(url, cfg = {}) {
     ray.setFromCamera(new THREE.Vector2(nx * 2 - 1, 1 - ny * 2), camera);
     return ray.intersectObjects(meshes, false).length > 0;
   };
+  // 預覽用：把動作停在某個進度（0～1）畫一格
+  const seek = (motion, k, t = 0) => { proc = motion === 'idle' ? { name: 'idle' } : { name: motion, t0: t - k, dur: 1, loop: false }; pose(t); renderer.render(scene, camera); };
   return {
-    hit,
+    hit, seek,
     canvas, names, procedural: !names.length, rigged,
     resize(w, h) { renderer.setSize(Math.round(w), Math.round(h), false); fit(w / h); },
     start() { if (!raf) { clock.getDelta(); loop(); } },

@@ -222,3 +222,30 @@ body.preview .top.overlay .pill[data-go] { display: none; }
   clip-path: polygon(50% 0, 61% 39%, 100% 50%, 61% 61%, 50% 100%, 39% 61%, 0 50%, 39% 39%); filter: drop-shadow(0 0 4px #ffe27a); }
 .g-spark.alt { background: radial-gradient(circle, #fff 0 25%, #bff3ff 60%, #7fd6ff 100%); }
 .g-dust { border-radius: 50%; background: radial-gradient(closest-side, #f3e6c8ee, #e8d6ae00); }
+
+/* ---------- 遊戲感：答對飄字、連擊、彩帶、倒數、星星 ---------- */
+.pop-text { position: fixed; z-index: 60; transform: translate(-50%, -50%); pointer-events: none; font-size: 26px; font-weight: 900; color: #fff;
+  -webkit-text-stroke: 1.5px var(--navy); paint-order: stroke fill; text-shadow: 0 3px 0 var(--navy); animation: popUp 1.2s ease-out forwards; white-space: nowrap; }
+.pop-text.combo { font-size: 34px; color: #ffd54a; }
+.pop-text.bad { color: #ff8a80; }
+@keyframes popUp { 0% { opacity: 0; transform: translate(-50%, -30%) scale(.6); } 15% { opacity: 1; transform: translate(-50%, -60%) scale(1.15); } 30% { transform: translate(-50%, -70%) scale(1); } 100% { opacity: 0; transform: translate(-50%, -160%) scale(1); } }
+.confetti { position: fixed; inset: 0; pointer-events: none; z-index: 59; overflow: hidden; }
+.confetti i { position: absolute; top: -12px; width: 10px; height: 14px; border-radius: 2px; animation: fall 1.4s cubic-bezier(.3,.6,.6,1) forwards; }
+@keyframes fall { to { transform: translateY(105vh) rotate(540deg); } }
+.timebar { height: 8px; border-radius: 4px; background: #e7e0cf; overflow: hidden; margin: 0 0 10px; }
+.timebar i { display: block; height: 100%; width: 100%; background: linear-gradient(90deg, #e5484d, #f08a24 30%, #3fa34d 60%); background-size: 100vw 100%; }
+.timebar.stopped i { transition: none !important; opacity: .35; }
+.p-stars { color: #f0a500; font-size: 18px; letter-spacing: 1px; }
+#panel.challenge { box-shadow: 0 0 0 4px #e5484d inset, 0 12px 40px #0006; }
+.marker .badge { font-size: 14px; color: #f0a500; letter-spacing: 1px; }
+.stamp-stars { display: block; color: #f0a500; font-size: 30px; letter-spacing: 2px; }
+.stamp-fx.gold .stamp { border-color: #e0a800; background: linear-gradient(135deg, #fff6cf, #ffe07a); box-shadow: 0 0 40px #ffd54a; }
+.sum-stars { color: #f0a500; font-size: 14px; }
+/* 聽指令快點 */
+.lt-rule { background: #fff3c4; border-radius: 10px; padding: 6px 10px; font-size: 15px; margin: 0 0 8px; }
+.lt-top { display: flex; justify-content: space-between; align-items: baseline; font-size: 15px; margin-bottom: 6px; }
+.lt-top span { color: #8a7f68; font-size: 13px; }
+.lt-dots { display: flex; gap: 6px; margin: 6px 0 10px; }
+.lt-dots i { width: 16px; height: 16px; border-radius: 50%; background: #e7e0cf; }
+.lt-dots i.now { background: #4aa3ff; animation: breathe 1s infinite; } .lt-dots i.ok { background: #3fa34d; } .lt-dots i.no { background: #e5484d; }
+.lt-say { font-size: 22px; font-weight: 800; color: var(--navy); min-height: 30px; margin: 4px 0 8px; }

@@ -321,7 +321,7 @@ export class Mural {
       // 標籤大小：個別地標設定 > 全部標籤設定 > 100%
       d.style.setProperty('--mk', (m.landmark.markerSize ?? this.proj.canvas?.markerSize ?? 100) / 100);
       d.style.left = (at ? at[0] : (b.x + b.x2) / 2) + 'px'; d.style.top = (at ? at[1] : b.y) + 'px';
-      d.innerHTML = `<span class="pin">${m.state === 'done' ? '✅' : m.state === 'locked' ? '🔒' : '📍'}</span><span class="lbl">${m.landmark.name?.zh || ''}</span>`;
+      d.innerHTML = `<span class="pin">${m.state === 'done' ? '✅' : m.state === 'locked' ? '🔒' : '📍'}</span><span class="lbl">${m.landmark.name?.zh || ''}</span>${m.badge ? `<span class="badge">${m.badge}</span>` : ''}`;
       d._landmark = m.landmark;
       d.addEventListener('click', (e) => { e.stopPropagation(); if (d._dragged) { d._dragged = false; return; } m.onClick?.(); });
       this.markers.appendChild(d);

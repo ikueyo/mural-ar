@@ -70,6 +70,10 @@ export function whoosh() {
 }
 export function ding() { tone(880, 0, 0.25, 'sine', 0.3); tone(1320, 0.12, 0.5, 'sine', 0.3); }
 export function buzz() { tone(160, 0, 0.3, 'square', 0.12); }
+// 連擊：往上的三連音；倒數：滴答；時間到：下降的兩聲
+export function combo() { [784, 988, 1319].forEach((f, i) => tone(f, i * 0.07, 0.18, 'triangle', 0.22)); }
+export function tick() { tone(1000, 0, 0.05, 'square', 0.08); }
+export function timeUp() { tone(440, 0, 0.18, 'sawtooth', 0.12); tone(330, 0.18, 0.3, 'sawtooth', 0.12); }
 export function stamp() { tone(120, 0, 0.15, 'square', 0.25); [523, 659, 784, 1047].forEach((f, i) => tone(f, 0.15 + i * 0.09, 0.4, 'triangle', 0.2)); }
 
 // 語音：有錄好的 mp3 就用（解碼成 Web Audio，避開 iOS 自動播放限制）；

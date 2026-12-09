@@ -8,6 +8,8 @@ export const EVENTS = {
   levelStart: '開始某一關時',
   stepStart: '這一步開始時',
   varChange: '變數改變時',
+  right: '答對時',
+  wrong: '答錯時',
 };
 export const OPS = { '==': '等於', '!=': '不等於', '>': '大於', '>=': '大於等於', '<': '小於', '<=': '小於等於' };
 export const COND_KINDS = { var: '變數', visible: '物件顯示狀態', taps: '物件被點次數', costume: '物件目前造型' };

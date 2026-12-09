@@ -16,6 +16,7 @@ export function checkProject(p, name) {
   const checkRule = (r, where, go) => {
     const w = r.when || {};
     if (w.event === 'tap' && !w.target) add('error', where, '「當點擊」還沒選要點的物件', go);
+    if ((w.event === 'right' || w.event === 'wrong' || w.event === 'levelStart') && w.target && !p.levelById[w.target]) add('error', where, '限定的關卡已經被刪除', go);
     else if (w.target && !obj(w.target)) add('error', where, `要點的物件已經被刪除（${w.target}）`, go);
     for (const c of r.if || []) {
       if (c.target && !obj(c.target)) add('error', where, `條件裡的物件已經被刪除（${c.target}）`, go);
@@ -75,6 +76,18 @@ export function checkProject(p, name) {
           if ((s.pairs || []).some((x) => !x[0] || !x[1]?.trim())) add('error', W, '有一對牌沒填完整', g);
           missing((s.pairs || []).map((x) => x[0]).filter(Boolean), '牌組');
           break;
+        case 'listenTap': {
+          const rs = s.rounds || [];
+          if (!rs.length) add('error', W, '還沒有任何回合', g);
+          rs.forEach((r, k) => {
+            if (!r.text?.trim()) add('error', W, `第 ${k + 1} 回合沒有要唸的句子`, g);
+            if (!r.trap && !r.target) add('error', W, `第 ${k + 1} 回合還沒選要點的東西`, g);
+            if (r.target && !obj(r.target)) add('error', W, `第 ${k + 1} 回合要點的物件已經被刪除（${r.target}）`, g);
+            if (s.mode === 'simon' && !r.trap && r.text && !/mikan says/i.test(r.text)) add('warn', W, `第 ${k + 1} 回合不是陷阱，但句子沒有 Mikan says`, g);
+          });
+          if (Number(s.pass) > rs.length) add('error', W, `過關門檻 ${s.pass} 回合，比回合數 ${rs.length} 還多`, g);
+          break;
+        }
         case 'custom': {
           const finishes = (s.done || []).length || (s.rules || []).some((r) => (r.do || []).some((a) => a.do === 'completeStep'));
           if (!finishes) add('error', W, '沒有完成條件，也沒有「完成這一步」的動作：學生會卡在這一步', g);
@@ -83,6 +96,7 @@ export function checkProject(p, name) {
           break;
         }
       }
+      if (s.type !== 'custom') (s.rules || []).forEach((r, k) => checkRule(r, `${W} 的第 ${k + 1} 條規則`, g));
     });
   }
 

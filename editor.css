@@ -199,3 +199,10 @@ body.editor ::-webkit-scrollbar-track { background: transparent; }
 .empty .open-ways th { color: #6b6355; font-weight: 600; }
 .ebtn.big { font-size: 15px; padding: 10px 16px; margin: 6px 0 4px; }
 .empty .note { margin: 10px 0; text-align: left; }
+
+/* 新機制：聽指令快點的回合、這一步的規則、挑戰模式 */
+.rounds .round { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; padding: 8px; margin: 6px 0; border: 1px solid var(--line); border-radius: 10px; background: #fffdf8; }
+.rounds .round > b { font-size: 12px; color: #6b6355; width: 100%; }
+.step-rules { margin-top: 10px; border-top: 1px dashed var(--line); padding-top: 8px; }
+.step-rules summary { cursor: pointer; font-weight: 600; font-size: 13px; }
+.challenge-sec { border: 1px solid #f3b4b0; background: #fff7f6; border-radius: 10px; padding: 8px 10px; margin-top: 10px; }

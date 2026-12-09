@@ -33,6 +33,18 @@ function confirmBox(msg) {
     $('#modalYes').onclick = () => done(true); $('#modalNo').onclick = () => done(false);
   });
 }
+// 多個選項的對話框：options = [[值, 文字, class?], …]；按外面的「取消」回傳 null
+function chooseBox(msg, options) {
+  return new Promise((ok) => {
+    const row = $('#modal .row'), keep = [...row.children];
+    $('#modalMsg').textContent = msg; $('#modal').classList.remove('hidden');
+    row.innerHTML = '';
+    const done = (v) => { $('#modal').classList.add('hidden'); row.innerHTML = ''; row.append(...keep); ok(v); };
+    for (const [v, t, cls] of [...options, [null, '取消', '']]) {
+      const b = document.createElement('button'); b.className = 'btn ' + (cls || ''); b.textContent = t; b.onclick = () => done(v); row.appendChild(b);
+    }
+  });
+}
 const saveProgress = () => (PREVIEW ? Promise.resolve() : db.set('progress:' + state.group, state.progress));
 const say = (text, audio) => sfx.say(text, audio ? state.proj.url(audio) : null);
 const PREVIEW = new URLSearchParams(location.search).has('preview');
@@ -192,6 +204,11 @@ function varsChanged() {
 }
 
 // ---------- 地圖 ----------
+// 星星：一關裡答錯 0 次 3 顆、1～2 次 2 顆、3 次以上 1 顆；挑戰模式另外記
+const starsFor = (misses) => (misses === 0 ? 3 : misses <= 2 ? 2 : 1);
+const starText = (n) => '★'.repeat(n) + '☆'.repeat(3 - n);
+function bestStars(lv, challenge = false) { return (challenge ? state.progress.challenge : state.progress.stars)?.[lv.id] || 0; }
+const golden = () => state.proj.levels.length > 0 && state.proj.levels.every((l) => bestStars(l) === 3 || bestStars(l, true) === 3);
 function levelState(lv) {
   if (state.progress.levels[lv.id]) return 'done';
   return lv.unlock.every((id) => state.progress.levels[id]) ? 'open' : 'locked';
@@ -200,7 +217,8 @@ function refreshMarkers() {
   const p = state.proj;
   state.mural.setMarkers(p.landmarks.map((lm) => {
     const lv = p.levelById[lm.level];
-    return { landmark: lm, state: levelState(lv), onClick: () => openLevel(lv) };
+    const st = levelState(lv), n = lv && Math.max(bestStars(lv), bestStars(lv, true));
+    return { landmark: lm, state: st, badge: st === 'done' && n ? starText(n) + (bestStars(lv, true) ? ' 🔥' : '') : '', onClick: () => pickMode(lv) };
   }));
 }
 function updateRouteHint() {
@@ -216,6 +234,7 @@ function onTapObject(o) {
     return guideTapped();
   }
   state.guide?.stepAside();
+  if (state.level && state.ctx?.exclusive) { state.ctx.onObjectTap?.(o); return; }   // 反應遊戲：點擊只交給這一步，不觸發壁畫上的說話規則
   state.rt.dispatch('tap', o.id);
   if (state.level) { state.ctx?.onObjectTap?.(o); return; }
   // 地圖模式：圖片物件顯示中英名稱
@@ -237,16 +256,41 @@ async function scanFor(target) {
   });
 }
 
+// 已過關的關卡：選「再玩一次」或「挑戰模式」
+async function pickMode(lv) {
+  if (!lv) return;
+  if (levelState(lv) !== 'done' || !lv.challenge?.enabled) return openLevel(lv);
+  const v = await chooseBox(`「${lv.title.zh}」已經過關了（${starText(bestStars(lv))}）。要怎麼玩？`,
+    [['normal', '🔁 再玩一次', ''], ['challenge', `🔥 挑戰模式${bestStars(lv, true) ? '（' + starText(bestStars(lv, true)) + '）' : ''}`, 'primary']]);
+  if (v) openLevel(lv, false, v === 'challenge');
+}
+// 挑戰模式：每題限時、不給提示、選項打亂、題目只留英文
+const TIMED = new Set(['choice', 'wall', 'drag', 'hotspot', 'order', 'fill', 'memory']);
+function stepView(lv, s) {
+  if (!state.challenge) return s;
+  const c = lv.challenge || {}, v = { ...s };
+  if (TIMED.has(s.type) && c.seconds) v.seconds = Math.min(Number(s.seconds) || Infinity, Number(c.seconds));
+  if (s.type === 'listenTap') { v.seconds = Math.max(1.5, (Number(s.seconds) || 5) * 0.7); v.speedUp = true; }
+  if (c.noHint !== false) delete v.hint;
+  if (c.noZh !== false && /[A-Za-z]/.test(v.prompt || '')) {
+    const en = (v.prompt || '').replace(/[\u3000-\u303f\u3400-\u9fff\uff00-\uffef]+[^A-Za-z]*/g, ' ').replace(/\s+/g, ' ').trim();
+    if (en.length > 3) v.prompt = en;
+  }
+  if (s.type === 'choice' && s.options) v.options = [...s.options].sort(() => Math.random() - 0.5);
+  return v;
+}
+
 // ---------- 關卡 ----------
-async function openLevel(lv, force = false) {
+async function openLevel(lv, force = false, challenge = false) {
   const st = levelState(lv);
   if (st === 'locked' && !force) {
     const need = lv.unlock.filter((id) => !state.progress.levels[id]).map((id) => state.proj.levelById[id].title.zh);
     return toast(`🔒 先完成：${need.join('、')}`);
   }
-  state.level = lv; state.stepIndex = 0;
-  $('#panel').classList.remove('hidden');
-  $('#pTitle').textContent = lv.title.zh; $('#pSub').textContent = lv.title.en;
+  state.level = lv; state.stepIndex = 0; state.challenge = !!challenge; state.levelMisses = 0; state.combo = 0;
+  $('#panel').classList.remove('hidden'); $('#panel').classList.toggle('challenge', state.challenge);
+  $('#pTitle').textContent = (state.challenge ? '🔥 ' : '') + lv.title.zh; $('#pSub').textContent = lv.title.en + (state.challenge ? '・挑戰模式' : '');
+  updateStars();
   const landscape = innerWidth > innerHeight;
   state.mural.inset = landscape ? { right: $('#panel').offsetWidth + 24, bottom: 0 } : { right: 0, bottom: $('#panel').offsetHeight + 24 };
   state.mural.showMarkers(false); $('#mapHint').classList.add('hidden');
@@ -258,8 +302,28 @@ async function openLevel(lv, force = false) {
   state.rt.dispatch('levelStart', lv.id);
   renderStep();
 }
+function updateStars() { const el = $('#pStars'); if (el) el.textContent = state.level ? starText(starsFor(state.levelMisses)) : ''; }
+// 答對時：連擊、飄字、彩帶；答錯時：連擊歸零、星星減少
+const CHEERS = ['Great!', 'Nice!', 'Super!', 'Good job!', 'Awesome!'];
+let lastPoint = null;
+addEventListener('pointerdown', (e) => { lastPoint = { x: e.clientX, y: e.clientY }; }, true);
+function popText(text, cls = '') {
+  const el = document.createElement('div'); el.className = 'pop-text ' + cls; el.textContent = text;
+  const p = lastPoint || { x: innerWidth / 2, y: innerHeight / 2 };
+  el.style.left = Math.min(innerWidth - 80, Math.max(80, p.x)) + 'px'; el.style.top = Math.max(60, p.y - 20) + 'px';
+  document.body.appendChild(el); setTimeout(() => el.remove(), 1300);
+}
+function confetti(n = 28) {
+  const box = document.createElement('div'); box.className = 'confetti'; document.body.appendChild(box);
+  const colors = ['#f08a24', '#ffd54a', '#3fa34d', '#4aa3ff', '#ff6b9a'];
+  for (let i = 0; i < n; i++) {
+    const c = document.createElement('i'); c.style.left = Math.random() * 100 + 'vw'; c.style.background = colors[i % colors.length];
+    c.style.animationDelay = Math.random() * 0.3 + 's'; c.style.animationDuration = 1 + Math.random() * 0.8 + 's'; box.appendChild(c);
+  }
+  setTimeout(() => box.remove(), 2400);
+}
 function renderStep() {
-  const lv = state.level, s = lv.steps[state.stepIndex];
+  const lv = state.level, s = stepView(lv, lv.steps[state.stepIndex]);
   state.ctx?.cleanup?.();
   $('#pDots').innerHTML = lv.steps.map((_, i) => `<i class="${i < state.stepIndex ? 'done' : i === state.stepIndex ? 'now' : ''}"></i>`).join('');
   const next = $('#pNext');
@@ -267,13 +331,22 @@ function renderStep() {
   const ctx = state.ctx = {
     proj: state.proj, mural: state.mural, say, rt: state.rt,
     recKey: `${state.group}:${lv.id}:${state.stepIndex}`,
-    complete: () => { next.disabled = false; next.classList.add('pulse'); },
+    complete: () => { ctx.stopTimer?.(); next.disabled = false; next.classList.add('pulse'); },
+    challenge: state.challenge,
+    right: () => {
+      state.combo = (state.combo || 0) + 1;
+      if (state.combo >= 3) { popText(`Combo x${state.combo}!`, 'combo'); sfx.combo(); if (state.combo % 3 === 0) confetti(); }
+      else popText(CHEERS[Math.floor(Math.random() * CHEERS.length)]);
+      state.rt.dispatch('right', lv.id);
+    },
     scan: (target) => scanFor(target),
     confirm: confirmBox,
     // 答錯太多次：導覽角色跳出來提示
-    miss: () => {
+    miss: (opt = {}) => {
+      state.combo = 0; state.levelMisses++; updateStars();
+      state.rt.dispatch('wrong', lv.id);
       const n = Number(state.proj.guide?.autoHint ?? 2);
-      if (state.guide && n > 0 && ++ctx.misses >= n) { ctx.misses = 0; guideHelp(); }
+      if (!opt.quiet && !state.challenge && state.guide && n > 0 && ++ctx.misses >= n) { ctx.misses = 0; guideHelp(); }
     },
     misses: 0,
   };
@@ -281,6 +354,21 @@ function renderStep() {
   const body = $('#pBody'); body.innerHTML = ''; state.mural.highlight([]);
   state.rt.setStepRules(s.rules);
   (STEPS[s.type] || ((_, b) => { b.textContent = '未知的步驟類型：' + s.type; ctx.complete(); }))(s, body, ctx);
+  // 限時：倒數條跑完就算答錯一次，這一步重來
+  const limit = TIMED.has(s.type) ? Number(s.seconds) || 0 : 0;
+  if (limit > 0 && next.disabled) {
+    const bar = document.createElement('div'); bar.className = 'timebar step-timer'; bar.innerHTML = '<i></i>'; body.prepend(bar);
+    const i = bar.firstChild; void i.offsetWidth; i.style.transition = `width ${limit}s linear`; i.style.width = '0%';
+    const ticks = [3, 2, 1].map((k) => limit > k && setTimeout(() => sfx.tick(), (limit - k) * 1000));
+    const t = setTimeout(() => {
+      if (state.ctx !== ctx) return;
+      ctx.miss({ quiet: true }); sfx.timeUp(); popText("Time's up!", 'bad');
+      setTimeout(() => state.ctx === ctx && renderStep(), 900);
+    }, limit * 1000);
+    const prevCleanup = ctx.cleanup;
+    ctx.stopTimer = () => { clearTimeout(t); ticks.forEach(clearTimeout); bar.classList.add('stopped'); };
+    ctx.cleanup = () => { ctx.stopTimer(); prevCleanup?.(); };
+  }
   body.scrollTop = 0;
   state.rt.dispatch('stepStart');
 }
@@ -291,16 +379,22 @@ $('#pNext').onclick = () => {
 };
 $('#pClose').onclick = () => closeLevel();
 async function finishLevel() {
-  const lv = state.level;
-  state.progress.levels[lv.id] = new Date().toISOString();
+  const lv = state.level, n = starsFor(state.levelMisses), wasGolden = golden();
+  state.progress.levels[lv.id] ??= new Date().toISOString();
+  const key = state.challenge ? 'challenge' : 'stars';
+  state.progress[key] = { ...state.progress[key], [lv.id]: Math.max(n, state.progress[key]?.[lv.id] || 0) };
   await saveProgress();
-  $('#stampName').textContent = lv.title.zh;
-  $('#stampWord').textContent = lv.reward?.word ? `🎁 ${lv.reward.word}` : '';
-  $('#stampFx').classList.remove('hidden'); sfx.stamp();
-  setTimeout(() => { $('#stampFx').classList.add('hidden'); closeLevel(); }, 2200);
+  const gold = !wasGolden && golden();
+  $('#stampName').textContent = (state.challenge ? '🔥 ' : '') + lv.title.zh;
+  $('#stampStars').textContent = starText(n);
+  $('#stampWord').textContent = gold ? '🎫 金色車票！' : lv.reward?.word ? `🎁 ${lv.reward.word}` : '';
+  $('#stampFx').classList.toggle('gold', gold);
+  $('#stampFx').classList.remove('hidden'); sfx.stamp(); if (n === 3 || gold) confetti(gold ? 80 : 40);
+  setTimeout(() => { $('#stampFx').classList.add('hidden'); closeLevel(); }, gold ? 3400 : 2400);
 }
 function closeLevel() {
-  state.ctx?.cleanup?.(); state.ctx = null; state.level = null; state.rt.setStepRules([]);
+  state.ctx?.cleanup?.(); state.ctx = null; state.level = null; state.challenge = false; state.rt.setStepRules([]);
+  $('#panel').classList.remove('challenge');
   state.mural.highlight([]);
   $('#panel').classList.add('hidden');
   state.mural.inset = { right: 0, bottom: 0 }; state.mural.alignTop = 0;
@@ -316,7 +410,7 @@ async function renderSummary() {
   const p = state.proj || await loadProject();
   state.proj ??= p;
   const done = p.levels.filter((l) => state.progress.levels[l.id]).length;
-  $('#sumTitle').textContent = `闖關紀錄：${done} / ${p.levels.length} 關`;
+  $('#sumTitle').textContent = `闖關紀錄：${done} / ${p.levels.length} 關` + (golden() ? '　🎫 金色車票' : '');
   const words = p.levels.filter((l) => state.progress.levels[l.id] && l.reward?.word).map((l) => l.reward.word);
   $('#sumWords').textContent = words.length ? `收集到的單字：${words.join('、')}` : '';
   const rows = await Promise.all(p.levels.map(async (lv) => {
@@ -328,7 +422,7 @@ async function renderSummary() {
       if (lv.steps[i].type === 'photo') { const b = await db.getRec(`${state.group}:${lv.id}:${i}:photo`); if (b) photos.push(URL.createObjectURL(b)); }
     }
     return `<div class="sum-item ${t ? 'done' : ''}"><div class="mini">${t ? '完成' : '未完'}</div>
-      <div class="info"><b>${lv.title.zh}</b><br><small>${lv.title.en}${t ? '・' + new Date(t).toLocaleTimeString('zh-TW', { hour: '2-digit', minute: '2-digit' }) : ''}</small></div>
+      <div class="info"><b>${lv.title.zh}</b>${t ? ` <span class="sum-stars">${starText(bestStars(lv))}${bestStars(lv, true) ? ` 🔥${starText(bestStars(lv, true))}` : ''}</span>` : ''}<br><small>${lv.title.en}${t ? '・' + new Date(t).toLocaleTimeString('zh-TW', { hour: '2-digit', minute: '2-digit' }) : ''}</small></div>
       ${photos.map((u) => `<img class="sum-photo" src="${u}" alt="拍照任務">`).join('')}
       ${recs.map((i) => `<button class="btn small" data-rec="${lv.id}:${i}">▶ 錄音</button>`).join('')}</div>`;
   }));
@@ -339,7 +433,7 @@ async function renderSummary() {
 }
 $('#resetBtn').onclick = async () => {
   if (!(await confirmBox('確定清除這台 iPad 的闖關紀錄和錄音？（換下一組學生前使用）'))) return;
-  await db.clearGroup(state.group); state.progress = { levels: {} }; renderSummary(); if (state.mural) { refreshMarkers(); updateRouteHint(); }
+  await db.clearGroup(state.group); state.progress = { levels: {}, stars: {}, challenge: {} }; renderSummary(); if (state.mural) { refreshMarkers(); updateRouteHint(); }
 };
 
 // ---------- 啟動 ----------

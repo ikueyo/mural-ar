@@ -132,6 +132,7 @@ export function ruleEditor(E, rule, onChange, onDelete) {
     let targetSel = null;
     if (w.event === 'tap') targetSel = sel([['', '（選物件／按鈕）'], ...objOpts(E)], w.target, (v) => { w.target = v; onChange(); });
     if (w.event === 'levelStart') targetSel = sel([['', '（選關卡）'], ...levelOpts(E)], w.target, (v) => { w.target = v; onChange(); });
+    if (w.event === 'right' || w.event === 'wrong') targetSel = sel([['', '（任何關卡）'], ...levelOpts(E)], w.target, (v) => { w.target = v; onChange(); }, { title: '只在這一關答對／答錯時；要限定某一步，請把規則加在那一步的「這一步的規則」' });
     if (w.event === 'varChange') targetSel = sel([['', '（選變數）'], ...varOpts(E)], w.target, (v) => { w.target = v; onChange(); });
     box.append(
       h('div', { class: 'rule-head' }, txt(rule.name, (v) => { rule.name = v; onChange(); }, { placeholder: '規則名稱（選填）', class: 'rname' }),
@@ -145,7 +146,7 @@ export function ruleEditor(E, rule, onChange, onDelete) {
 }
 export function ruleSummary(E, r) {
   const w = r.when || {};
-  const t = w.event === 'tap' ? objName(E, E.proj.objById[w.target] || { id: w.target || '?' }) : w.event === 'levelStart' ? (E.proj.levelById[w.target]?.title?.zh || '?') : (w.target || '');
+  const t = w.event === 'tap' ? objName(E, E.proj.objById[w.target] || { id: w.target || '?' }) : w.event === 'levelStart' || w.event === 'right' || w.event === 'wrong' ? (w.target ? E.proj.levelById[w.target]?.title?.zh || '?' : '') : (w.target || '');
   return `當 ${EVENTS[w.event] || w.event}${t ? '「' + t + '」' : ''}${r.if?.length ? `，如果 ${r.if.length} 個條件` : ''}，就做 ${r.do?.length || 0} 個動作`;
 }
 
@@ -153,8 +154,11 @@ export function ruleSummary(E, r) {
 export const STEP_TYPES = {
   explore: '點點看', choice: '單選題', wall: '到牆前觀察', drag: '拖拉配對', speak: '朗讀錄音',
   hotspot: '找出熱點', order: '排序', fill: '填空', memory: '記憶翻牌', photo: '拍照任務', scan: '掃描解鎖',
+  listenTap: '聽指令快點',
   custom: '自訂（規則＋判斷式）',
 };
+// 可以設定「限時」的步驟類型（跟學生端 app.js 的 TIMED 一致）
+export const TIMED_STEPS = new Set(['choice', 'wall', 'drag', 'hotspot', 'order', 'fill', 'memory']);
 const lines = (arr) => (arr || []).join('\n');
 const unlines = (v) => v.split('\n').map((x) => x.trim()).filter(Boolean);
 export function stepEditor(E, s, onChange) {
@@ -213,6 +217,27 @@ export function stepEditor(E, s, onChange) {
       list.append(btn('＋ 一對牌', () => { s.pairs.push(['', '']); onChange(); draw(); }, 'add'));
       box.append(field('牌組（每對＝一張物件圖卡＋一張英文字卡）', list));
     }
+    if (s.type === 'listenTap') {
+      s.rounds ??= [];
+      box.append(row(
+        field('模式', sel([['normal', '一般：唸什麼就點什麼'], ['simon', 'Mikan says：沒說 Mikan says 就不能點']], s.mode || 'normal', (v) => { s.mode = v; onChange(); draw(); })),
+        field('每回合幾秒', num(s.seconds ?? 5, set('seconds'), { class: 'w-s' })),
+        field('答對幾回合過關', num(s.pass ?? '', set('pass'), { class: 'w-s', placeholder: '6 成' }))),
+        row(chk(s.speedUp, (v) => { s.speedUp = v || undefined; onChange(); }, ' 越來越快（每回合少 12%）'),
+          chk(s.shuffle !== false, (v) => { s.shuffle = v ? undefined : false; onChange(); }, ' 回合順序打亂'),
+          chk(s.showText, (v) => { s.showText = v || undefined; onChange(); }, ' 同時顯示英文字（比較簡單）')));
+      const list = h('div', { class: 'rounds' });
+      s.rounds.forEach((r, i) => list.append(h('div', { class: 'round' }, h('b', {}, `第 ${i + 1} 回合`),
+        withListen(txt(r.text, (v) => { r.text = v; onChange(); }, { placeholder: s.mode === 'simon' ? (r.trap ? 'Tap the bus!（陷阱：沒說 Mikan says）' : 'Mikan says, tap the bus!') : 'Tap the red bus!', class: 'w-m' })),
+        r.trap ? h('span', { class: 'muted' }, '（陷阱回合：不要點任何東西）') : sel([['', '（要點哪個）'], ...objOpts(E)], r.target, (v) => { r.target = v; onChange(); }),
+        s.mode === 'simon' ? chk(r.trap, (v) => { r.trap = v || undefined; onChange(); draw(); }, ' 陷阱') : null,
+        txt(r.audio, (v) => { r.audio = v || undefined; onChange(); }, { placeholder: '錄音檔 audio/xx.mp3', class: 'w-s' }),
+        btn('✕', () => { s.rounds.splice(i, 1); onChange(); draw(); }, 'icon'))));
+      list.append(btn('＋ 回合', () => { s.rounds.push({ text: '', target: '' }); onChange(); draw(); }, 'add'));
+      box.append(field('回合（貓站長唸一句，學生在時間內點對）', list),
+        h('p', { class: 'muted' }, s.mode === 'simon' ? '一般回合的句子要用 Mikan says 開頭；勾「陷阱」的回合句子不加 Mikan says，學生要忍住不點，時間到才算對。' : '點錯或時間到都算這回合失敗；答對的回合數達到門檻就過關，沒達到可以再挑戰。'));
+    }
+    if (TIMED_STEPS.has(s.type)) box.append(field('限時（秒，空白＝不限時；時間到算答錯一次，這一步重來）', num(s.seconds ?? '', (v) => { s.seconds = v === '' || v == null || Number(v) <= 0 ? undefined : Number(v); onChange(); }, { class: 'w-s' })));
     if (s.type === 'photo') box.append(h('p', { class: 'muted' }, '學生按「拍照」會打開 iPad 相機，照片只存在那台 iPad，老師在「集章」裡可以看到。'));
     if (s.type === 'scan') {
       const n = E.proj.entry?.targetCount || 1;
@@ -229,6 +254,18 @@ export function stepEditor(E, s, onChange) {
         h('h4', {}, '完成條件（全部成立就完成這一步；也可以用動作「完成這一步」）'), condEditor(E, s.done, onChange));
     }
     box.append(field('提示（選填）', txt(s.hint, set('hint'))));
+    // 任何步驟都可以加「這一步的規則」：例如答對時讓大港橋轉動、答錯時猴子大笑
+    if (s.type !== 'custom') {
+      s.rules ??= [];
+      const rb = h('div', { class: 'rules' });
+      s.rules.forEach((r, i) => rb.append(ruleEditor(E, r, onChange, () => { s.rules.splice(i, 1); if (!s.rules.length) delete s.rules; onChange(); draw(); })));
+      rb.append(btn('＋ 這一步的規則', () => { (s.rules ??= []).push({ when: { event: 'right' }, if: [], do: [] }); onChange(); draw(); }, 'add'));
+      const det = h('details', { class: 'step-rules', open: s.rules.length > 0 },
+        h('summary', {}, `⚡ 這一步的規則（${s.rules.length} 條，選填）`),
+        h('p', { class: 'muted' }, '只在這一步有效。常用：「當 答對時」讓東西動起來、「當 答錯時」讓猴子大笑。'), rb);
+      if (!s.rules.length) delete s.rules;
+      box.append(det);
+    }
   };
   draw();
   return box;

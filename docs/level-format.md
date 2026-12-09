@@ -212,3 +212,38 @@ anims/…          ← 用到的去背動畫
 ### 導覽角色動作預覽
 
 `tools/pose_preview.html`：用瀏覽器開啟（需經由網頁伺服器），會列出每個動作在不同進度的樣子，調整動作時用來檢查有沒有破圖。可加 `?m=jump,fall` 只看部分動作、`?model=...` 換模型。
+
+## 遊戲機制（2026-12 新增）
+
+### 答對／答錯事件
+
+規則的 `when.event` 可以是 `right`（答對時）或 `wrong`（答錯時），`target` 填關卡 id 只在那一關觸發，空白＝任何關卡。
+要限定某一步：把規則放在那一步的 `rules`（任何步驟類型都可以有 `rules`，只在那一步有效）。
+
+```json
+{ "type": "choice", "prompt": "The bridge can ___.", "options": ["turn", "fly"], "answer": "turn",
+  "rules": [{ "when": { "event": "right" }, "do": [{ "do": "effect", "target": "bridge", "preset": "spin" }] }] }
+```
+
+連續答對 3 題以上會出現 Combo 飄字與彩帶，答錯歸零。
+
+### 限時
+
+`choice`、`wall`、`drag`、`hotspot`、`order`、`fill`、`memory` 可以加 `"seconds": 10`：畫面上方出現倒數條，時間到算答錯一次，這一步重來。
+
+### 聽指令快點 `listenTap`
+
+```json
+{ "type": "listenTap", "prompt": "Listen and tap!", "mode": "normal", "seconds": 5, "pass": 4, "speedUp": true,
+  "rounds": [ { "text": "Tap the red bus!", "target": "bus", "audio": "audio/32-tap-bus.mp3" }, … ] }
+```
+
+- `mode`: `normal`，或 `simon`（Mikan says：一般回合句子以 Mikan says 開頭；`"trap": true` 的回合不能點，時間到才算對）。
+- `seconds` 每回合秒數（預設 5）；`speedUp` 每回合少 12%；`pass` 過關要答對幾回合（預設 6 成）；`shuffle: false` 不打亂順序；`showText: true` 同時顯示英文字。
+- 遊戲進行中，點壁畫只算作答，不會觸發壁畫上的說話規則。
+
+### 星星、金色車票、挑戰模式
+
+- 星星依這一關答錯次數：0 次 ★★★、1～2 次 ★★、3 次以上 ★（時間到也算答錯）。存在 `progress.stars`；挑戰模式存在 `progress.challenge`。
+- 每一關都拿到 ★★★（一般或挑戰都算），集章頁顯示 🎫 金色車票，第一次拿到時有特別的過關動畫。
+- 關卡加 `"challenge": { "enabled": true, "seconds": 10, "noZh": true, "noHint": true }`：過關後點地標可選「🔥 挑戰模式」。挑戰模式每題限時 `seconds` 秒、題目只留英文（`noZh`）、不給提示（`noHint`）、選項打亂；`listenTap` 秒數變 7 成並逐回合加速。

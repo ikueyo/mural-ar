@@ -1,4 +1,4 @@
-// 關卡步驟：explore / choice / wall / drag / speak / custom / hotspot / order / fill / memory / photo / scan
+// 關卡步驟：explore / choice / wall / drag / speak / custom / hotspot / order / fill / memory / photo / scan / listenTap
 // 每個步驟把畫面畫進 body，完成時呼叫 ctx.complete()
 import { hitTest } from './project.js';
 import * as sfx from './sfx.js';
@@ -26,8 +26,10 @@ function thumb(o, size = 72) {
   return c;
 }
 
-// 答錯：音效＋通知 app（答錯太多次時，導覽角色會出來提示）
+// 答錯：音效＋通知 app（扣星星、連擊歸零、「答錯時」規則、答錯太多次導覽角色出來提示）
 const oops = (ctx) => { sfx.buzz(); ctx.miss?.(); };
+// 答對：音效＋通知 app（連擊、得分飄字、「答對時」規則）
+const good = (ctx) => { sfx.ding(); ctx.right?.(); };
 
 function wireHint(body) {
   body.querySelector('.hint-btn')?.addEventListener('click', () => body.querySelector('.hint-text').classList.remove('hidden'));
@@ -40,6 +42,67 @@ function feedback(body, ok, s) {
 }
 
 export const STEPS = {
+  // 聽指令快點：每回合唸一句英文，限時內點對壁畫上的東西；Mikan says 模式有「陷阱回合」（沒說 Mikan says，不能點）
+  listenTap(s, body, ctx) {
+    const all = (s.rounds || []).filter((r) => r.text?.trim() && (r.trap || r.target));
+    if (!all.length) { body.innerHTML = prompt(s) + '<p class="msg small">（這一步還沒有設定回合）</p>'; ctx.complete(); return; }
+    const base = Math.max(1.5, Number(s.seconds) || 5);
+    const pass = Math.min(all.length, Math.max(1, Number(s.pass) || Math.ceil(all.length * 0.6)));
+    let rounds, i, score, results, live = false, timer = 0, r = null;
+    const stop = () => { clearTimeout(timer); live = false; };
+    ctx.cleanup = stop;
+    ctx.exclusive = true;
+    const draw = (msg = '', cls = '') => {
+      body.innerHTML = prompt(s, '👂 ') + (s.mode === 'simon' ? '<p class="lt-rule">🐱 Mikan says 模式：貓站長有說「Mikan says」才可以點！</p>' : '') +
+        `<div class="lt-top"><b>第 ${Math.min(i + 1, rounds.length)} / ${rounds.length} 回合</b><span>過關要答對 ${pass} 回合</span></div>` +
+        `<div class="timebar lt-bar"><i></i></div>` +
+        `<div class="lt-dots">${rounds.map((_, k) => `<i class="${results[k] === true ? 'ok' : results[k] === false ? 'no' : k === i ? 'now' : ''}"></i>`).join('')}</div>` +
+        `<p class="lt-say">${r && (s.showText || !live) ? esc(fmt(r.text)) : live ? '🔊 仔細聽！' : ''}</p>` +
+        (live ? '<button class="btn listen-btn lt-again">🔊 再聽一次</button>' : '') +
+        `<p class="feedback ${cls}">${esc(msg)}</p>`;
+      body.querySelector('.lt-again')?.addEventListener('click', () => r && ctx.say(fmt(r.text), r.audio));
+    };
+    const start = () => { rounds = s.shuffle === false ? [...all] : shuffle(all); i = -1; score = 0; results = []; next(); };
+    const next = () => {
+      i++;
+      if (i >= rounds.length) return finish();
+      r = rounds[i]; live = true; draw();
+      ctx.say(fmt(r.text), r.audio);
+      const sec = s.speedUp ? Math.max(1.5, base * (1 - 0.12 * i)) : base;
+      const bar = body.querySelector('.lt-bar i');
+      bar.style.transition = 'none'; bar.style.width = '100%'; void bar.offsetWidth;
+      bar.style.transition = `width ${sec}s linear`; bar.style.width = '0%';
+      timer = setTimeout(() => (r.trap ? win("Good! Mikan didn't say.") : lose("Time's up! 時間到！")), sec * 1000);
+    };
+    const win = (msg = 'Great!') => {
+      stop(); score++; results[i] = true; sfx.ding(); ctx.right?.();
+      const o = ctx.proj.objById[r.target]; if (o && !r.trap) ctx.mural.effect(o, 'bounce');
+      draw(msg, 'right'); timer = setTimeout(next, 1000);
+    };
+    const lose = (msg) => {
+      stop(); results[i] = false; sfx.buzz(); ctx.miss?.({ quiet: true });
+      if (r.target && !r.trap) ctx.mural.highlight([r.target]);
+      draw(msg, 'wrong'); timer = setTimeout(() => { ctx.mural.highlight([]); next(); }, 1500);
+    };
+    const finish = () => {
+      r = null; draw();
+      if (score >= pass) { feedback(body, true, { feedback: { right: `通過！答對 ${score} / ${rounds.length} 回合` } }); ctx.complete(); }
+      else {
+        feedback(body, false, { feedback: { wrong: `答對 ${score} / ${rounds.length} 回合，再挑戰一次！` } });
+        const b = document.createElement('button'); b.className = 'btn primary'; b.textContent = '🔁 再挑戰一次';
+        b.onclick = start; body.appendChild(b);
+      }
+    };
+    ctx.onObjectTap = (o) => {
+      if (!live) return;
+      if (r.trap) lose("Oops! Mikan didn't say! 沒說 Mikan says 不能點");
+      else if (o.id === r.target) win();
+      else lose(`不是這個喔！`);
+    };
+    start();
+  },
+
+
   // 在數位壁畫上點點看
   explore(s, body, ctx) {
     const need = s.require || [];
@@ -74,7 +137,7 @@ export const STEPS = {
     body.querySelectorAll('.opt').forEach((b) => b.addEventListener('click', () => {
       const ok = b.textContent === String(s.answer);
       feedback(body, ok, s);
-      if (ok) { b.classList.add('right'); sfx.ding(); body.querySelectorAll('.opt').forEach((x) => (x.disabled = true)); ctx.complete(); }
+      if (ok) { b.classList.add('right'); good(ctx); body.querySelectorAll('.opt').forEach((x) => (x.disabled = true)); ctx.complete(); }
       else { b.classList.remove('wrong'); void b.offsetWidth; b.classList.add('wrong'); oops(ctx); }
     }));
   },
@@ -85,7 +148,7 @@ export const STEPS = {
     const check = (val) => {
       const ok = s.answer == null ? String(val).trim() !== '' : String(val).trim().toLowerCase() === String(s.answer).toLowerCase();
       feedback(body, ok, s);
-      if (ok) { sfx.ding(); ctx.complete(); ctx.saveAnswer?.(val); } else oops(ctx);
+      if (ok) { good(ctx); ctx.complete(); ctx.saveAnswer?.(val); } else oops(ctx);
       return ok;
     };
     if (s.input === 'choice') {
@@ -138,7 +201,7 @@ export const STEPS = {
           const p = pairs.find((x) => x.word === chip.dataset.word);
           if (o && o.id === p.id) {
             p.done = true; chip.classList.add('placed'); chip.textContent = `✅ ${p.word}`;
-            sfx.ding(); ctx.say(p.word);
+            good(ctx); ctx.say(p.word);
             ctx.mural.highlight(pairs.filter((x) => !x.done).map((x) => x.id));
             feedback(body, true, { feedback: { right: `${ctx.proj.objById[o.id].label.zh} = ${p.word}` } });
             if (pairs.every((x) => x.done)) { ctx.mural.highlight([]); ctx.complete(); }
@@ -180,7 +243,7 @@ export const STEPS = {
     ctx.onObjectTap = (o) => {
       if (!targets.includes(o.id)) return wrong();
       if (found.has(o.id)) return;
-      found.add(o.id); o.el.classList.add('found'); sfx.ding(); ctx.mural.effect(o, 'pulse');
+      found.add(o.id); o.el.classList.add('found'); good(ctx); ctx.mural.effect(o, 'pulse');
       draw();
       if (found.size >= need) { const f = body.querySelector('.feedback'); f.className = 'feedback right'; f.textContent = fmt(s.feedback?.right || '全部找到了！'); ctx.complete(); }
     };
@@ -217,7 +280,7 @@ export const STEPS = {
     };
     const check = () => {
       if (placed.length < items.length) return;
-      if (placed.every((x, k) => x.i === k)) { feedback(body, true, s); sfx.ding(); body.querySelectorAll('.chip').forEach((b) => (b.disabled = true)); ctx.complete(); }
+      if (placed.every((x, k) => x.i === k)) { feedback(body, true, s); good(ctx); body.querySelectorAll('.chip').forEach((b) => (b.disabled = true)); ctx.complete(); }
       else {
         oops(ctx); feedback(body, false, s);
         body.querySelectorAll('.slot').forEach((d, k) => d.classList.toggle('bad', placed[k]?.i !== k));
@@ -250,7 +313,7 @@ export const STEPS = {
       if (!bad.some(Boolean)) {
         body.querySelectorAll('.chip').forEach((b) => (b.disabled = true));
         body.querySelectorAll('.blank').forEach((b) => { b.disabled = true; b.classList.add('ok'); });
-        feedback(body, true, s); sfx.ding(); ctx.say(parts.map((t, k) => t + (filled[k] || '')).join('')); ctx.complete();
+        feedback(body, true, s); good(ctx); ctx.say(parts.map((t, k) => t + (filled[k] || '')).join('')); ctx.complete();
       } else {
         oops(ctx);
         setTimeout(() => { bad.forEach((b, k) => { if (b) filled[k] = null; }); draw(); feedback(body, false, s); }, 600);
@@ -282,7 +345,7 @@ export const STEPS = {
         tries++; body.querySelector('.count b').textContent = tries;
         const [[c1, b1], [c2, b2]] = open; open = [];
         if (c1.k === c2.k && c1.kind !== c2.kind) {
-          b1.classList.add('matched'); b2.classList.add('matched'); sfx.ding(); done++;
+          b1.classList.add('matched'); b2.classList.add('matched'); good(ctx); done++;
           if (done === pairs.length) { feedback(body, true, s); ctx.complete(); }
         } else { lock = true; setTimeout(() => { b1.classList.remove('up'); b2.classList.remove('up'); lock = false; }, 900); }
       };

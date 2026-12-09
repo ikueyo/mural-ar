@@ -693,6 +693,18 @@ function renderLandmarkProps(P, lm) {
       lm.markerSize != null ? btn('跟全部一樣', () => { delete lm.markerSize; refreshMarkers(); changed({ props: true }); }, 'small') : null)));
 }
 
+// 挑戰模式：過關後點地標可選「🔥 挑戰模式」，同一關換成比較難的玩法
+function challengeBox(lv) {
+  const c = lv.challenge || {};
+  const set = (k) => (v) => { lv.challenge = { ...lv.challenge, [k]: v }; changed(); };
+  const box = h('div', { class: 'sec challenge-sec' }, h('h4', {}, '🔥 挑戰模式'),
+    chk(!!c.enabled, (v) => { if (v) lv.challenge = { enabled: true, seconds: 10, ...lv.challenge, enabled: true }; else if (lv.challenge) lv.challenge.enabled = false; changed({ props: true }); }, ' 過關後可以玩挑戰模式'));
+  if (c.enabled) box.append(
+    row(field('每題限時（秒）', num(c.seconds ?? 10, (v) => set('seconds')(Number(v) || undefined), { class: 'w-s' })),
+      chk(c.noZh !== false, (v) => set('noZh')(v), ' 題目只留英文'), chk(c.noHint !== false, (v) => set('noHint')(v), ' 不給提示')),
+    h('p', { class: 'muted' }, '挑戰模式也會打亂選項；「聽指令快點」會變快。星星：答錯 0 次 ★★★、1～2 次 ★★、3 次以上 ★；每一關都拿到 ★★★ 就得到 🎫 金色車票。'));
+  return box;
+}
 function renderLevelProps(P, lv) {
   if (!lv) return;
   const p = E.proj;
@@ -705,7 +717,8 @@ function renderLevelProps(P, lv) {
     })), field('過關獎勵單字', txt(lv.reward?.word, (v) => { lv.reward = { stamp: true, ...lv.reward, word: v }; changed(); }))),
     field('要先完成哪些關卡才解鎖', multi(p.levels.filter((x) => x !== lv).map((l) => [l.id, l.title?.zh || l.id]), lv.unlock, (v) => { lv.unlock = v; changed(); })),
     p.guide?.object ? chk(!!lv.guideHome, (v) => { if (v) lv.guideHome = true; else delete lv.guideHome; changed(); syncPreview(); },
-      ` 這一關${p.guide.name?.zh || '導覽角色'}回到壁畫裡（2D，不跳出來；說話時在壁畫上冒泡泡）`) : null);
+      ` 這一關${p.guide.name?.zh || '導覽角色'}回到壁畫裡（2D，不跳出來；說話時在壁畫上冒泡泡）`) : null,
+    challengeBox(lv));
   const box = h('div', { class: 'sec steps' }, h('h4', {}, '步驟'));
   lv.steps.forEach((s, i) => {
     box.append(h('div', { class: 'srow' + (E.stepOpen === i ? ' on' : ''), onclick: () => { E.stepOpen = E.stepOpen === i ? -1 : i; renderProps(); } },

@@ -130,6 +130,9 @@ async function enterMural() {
     state.mural = new Mural($('#muralView'), state.proj, {
       onTapObject, onTapEmpty: (w) => { state.guide?.stepAside(); state.ctx?.onEmptyTap?.(w); },
       fmt: (t) => (state.rt ? state.rt.fmt(t) : t),
+      // 站長站在畫面前：點到牠的身體＝點站長；點到透明處就交給後面的壁畫
+      interceptTap: (cx, cy) => { if (!state.guide?.hits(cx, cy)) return false; onTapObject(state.proj.objById[state.proj.guide.object]); return true; },
+      onView: () => state.guide?.relayout(),
     });
     state.rt = new Runtime(state.proj, state.mural, {
       say, message: (t) => toast(t, 2600),
@@ -154,7 +157,9 @@ async function enterMural() {
 // 進入壁畫時打招呼（每次開啟只說一次）
 function greet() {
   const g = state.guide, t = state.proj.guide?.greet;
-  if (!g || state.greeted || !(t?.text || t?.zh)) return;
+  if (!g) return;
+  if (g.cfg.stay && (state.greeted || !(t?.text || t?.zh))) return void setTimeout(() => !state.level && g.come(), 700);   // 「一直待在畫面上」：進壁畫就出來
+  if (state.greeted || !(t?.text || t?.zh)) return;
   state.greeted = true;
   setTimeout(() => !state.level && g.say({ ...t, text: state.rt.fmt(t.text), zh: state.rt.fmt(t.zh), motion: t.motion || 'wave' }), 700);
 }
@@ -249,14 +254,16 @@ async function openLevel(lv, force = false) {
     return toast(`🔒 先完成：${need.join('、')}`);
   }
   state.level = lv; state.stepIndex = 0;
-  const lm = state.proj.landmarkById[lv.landmark];
   $('#panel').classList.remove('hidden');
   $('#pTitle').textContent = lv.title.zh; $('#pSub').textContent = lv.title.en;
   const landscape = innerWidth > innerHeight;
   state.mural.inset = landscape ? { right: $('#panel').offsetWidth + 24, bottom: 0 } : { right: 0, bottom: $('#panel').offsetHeight + 24 };
   state.mural.showMarkers(false); $('#mapHint').classList.add('hidden');
-  state.guide?.goBack();                // 開始闖關：站長先回壁畫，需要時再出來提示
-  await state.mural.zoomToBox(lm.bbox);
+  // 站長一直站在畫面上（橫放）：壁畫靠上，下方空間給站長，避免擋到要點的東西
+  state.mural.alignTop = state.guide?.cfg.stay && !lv.guideHome && landscape ? 64 : 0;
+  // 站長：這一關設定「留在壁畫裡」就回去變 2D；「一直待在畫面上」就繼續站著；不然先回壁畫，需要時再出來提示
+  if (state.guide) { if (lv.guideHome) state.guide.setHome(true); else if (!state.guide.cfg.stay) state.guide.goBack(); }
+  await state.mural.fitAll();            // 不拉近：整面壁畫放進面板旁邊的空間
   state.rt.dispatch('levelStart', lv.id);
   renderStep();
 }
@@ -305,8 +312,9 @@ function closeLevel() {
   state.ctx?.cleanup?.(); state.ctx = null; state.level = null; state.rt.setStepRules([]);
   state.mural.highlight([]);
   $('#panel').classList.add('hidden');
-  state.mural.inset = { right: 0, bottom: 0 };
+  state.mural.inset = { right: 0, bottom: 0 }; state.mural.alignTop = 0;
   state.guide?.relayout();
+  if (state.guide?.home) state.guide.setHome(false);   // 離開「站長留在壁畫裡」的關卡：一直待著的話就再跳出來
   state.mural.showMarkers(true); $('#mapHint').classList.remove('hidden');
   state.mural.fitAll();
   refreshMarkers(); updateRouteHint();

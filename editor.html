@@ -39,14 +39,17 @@
   </aside>
 
   <section class="center">
-    <div id="canvas" class="ecanvas"></div>
+    <div id="canvas" class="ecanvas"><div id="ipadFrame" class="ipad-frame hidden"><span>iPad 畫面</span></div></div>
     <div class="cbar">
       <button class="ebtn small" id="bFit">⤢ 全圖</button>
+      <select id="previewDevice" class="small" title="🐱 預覽用哪種螢幕"></select>
+      <button class="ebtn small toggle" id="b3d" title="讓導覽角色像學生 iPad 上一樣站在畫面上（虛線框＝iPad 畫面範圍）">🐱 開啟3D模型</button>
       <button class="ebtn small toggle" id="bPan" title="開啟後，拖曳空白處會移動畫面">✋ 拖曳畫面</button>
       <span class="muted">畫面已鎖定：拖曳只移動物件、熱點、📍標籤・按住空白鍵或右鍵拖曳可移動畫面・滾輪縮放・方向鍵微調</span>
     </div>
     <div id="pickBanner" class="pick-banner hidden"></div>
     <div id="testBar" class="testbar hidden">
+      <span>螢幕</span><select id="testDevice"></select>
       <span>從</span><select id="testFrom"></select>
       <button class="ebtn small" id="bRestart">↻ 重新開始</button>
       <span class="muted">測試時的進度和錄音不會存下來</span>

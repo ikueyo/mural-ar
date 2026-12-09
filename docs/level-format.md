@@ -132,7 +132,8 @@ projects/boai/
   "dock": "left",                            // 站在左下角 left／右下角 right
   "size": 46,                                // 大小：畫面高度的 %
   "leave": "hide",                           // 跳出後壁畫原位：hide 變空（背景要乾淨）、ghost 留下淡淡的影子
-  "returnAfter": 6,                          // 說完幾秒後回壁畫（0 = 不回去）
+  "returnAfter": 6,                          // 說完幾秒後回壁畫（0 = 不回去）；stay 時＝幾秒後收起泡泡
+  "stay": true,                              // 進入壁畫就跳出來，一直站在畫面上（點到牠身體才算點站長，透明處可點到後面的壁畫）
   "autoHint": 2,                             // 關卡中答錯幾次就自動出來說這一步的提示（0 = 關閉）
   "greet": { "text": "Hi! I'm Station Master Mikan.", "zh": "嗨！我是貓站長。", "motion": "wave" },
   "model": "models/mikan.glb",               // 選用：3D 模型
@@ -196,3 +197,8 @@ anims/…          ← 用到的去背動畫
 ```
 
 匯入時，代號和現有專案重複的物件會自動改名，關卡裡的參照也會一起改。
+
+### 關卡裡的導覽角色
+
+- `level.guideHome: true`：這一關導覽角色回到壁畫裡（2D），說話時在壁畫上原位冒泡泡；離開這關後，若 `guide.stay` 就再跳出來。
+- 開啟關卡時壁畫不拉近，整面放進面板旁的空間；`guide.stay` 且橫放時壁畫靠上，下方空間留給導覽角色站。

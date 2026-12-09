@@ -25,6 +25,7 @@
   "size": 46,
   "leave": "hide",
   "returnAfter": 6,
+  "stay": true,
   "autoHint": 2,
   "greet": {
    "text": "Hi! I'm Station Master Mikan. Tap a pin to start!",
@@ -459,6 +460,7 @@
  "levels": [
   {
    "id": "lv_g3_mrt",
+   "guideHome": true,
    "landmark": "station",
    "title": {
     "zh": "站長的搭車禮儀",

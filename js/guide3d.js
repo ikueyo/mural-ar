@@ -152,7 +152,16 @@ export async function createModelView(url, cfg = {}) {
   // 先編譯著色器、畫一格：第一次跳出來時才不會卡一下
   fit(1); renderer.compile(scene, camera); renderer.setSize(4, 4, false); pose(0); renderer.render(scene, camera);
 
+  // 點擊判斷：(nx, ny) 是畫布上 0～1 的位置，有點到模型本體才算（透明處讓給後面的壁畫）
+  const ray = new THREE.Raycaster(), meshes = []; model.traverse((m) => m.isMesh && meshes.push(m));
+  const hit = (nx, ny) => {
+    scene.updateMatrixWorld(true);
+    for (const m of meshes) { m.boundingSphere = null; m.boundingBox = null; }   // 骨架動過，範圍要重算
+    ray.setFromCamera(new THREE.Vector2(nx * 2 - 1, 1 - ny * 2), camera);
+    return ray.intersectObjects(meshes, false).length > 0;
+  };
   return {
+    hit,
     canvas, names, procedural: !names.length, rigged,
     resize(w, h) { renderer.setSize(Math.round(w), Math.round(h), false); fit(w / h); },
     start() { if (!raf) { clock.getDelta(); loop(); } },

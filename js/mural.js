@@ -153,6 +153,7 @@ export class Mural {
   apply() {
     this.world.style.transform = `translate(${this.tx}px, ${this.ty}px) scale(${this.s})`;
     this.world.style.setProperty('--inv', 1 / this.s);
+    this.opts.onView?.();
   }
   clamp() {
     const v = this.view(), mn = this.minScale() * (this.edit ? 0.5 : 1);
@@ -160,15 +161,17 @@ export class Mural {
     if (this.edit) return;
     const sw = this.W * this.s, sh = this.H * this.s;
     this.tx = sw <= v.w ? (v.w - sw) / 2 : Math.min(0, Math.max(v.w - sw, this.tx));
-    this.ty = sh <= v.h ? (v.h - sh) / 2 : Math.min(0, Math.max(v.h - sh, this.ty));
+    this.ty = sh <= v.h ? this.fitY(sh) : Math.min(0, Math.max(v.h - sh, this.ty));
   }
   animateTo(s, tx, ty, ms = 650) {
     const s0 = this.s, x0 = this.tx, y0 = this.ty;
     return tween(ms, (k) => { this.s = s0 + (s - s0) * k; this.tx = x0 + (tx - x0) * k; this.ty = y0 + (ty - y0) * k; this.apply(); });
   }
+  // alignTop：壁畫靠上（留 alignTop 像素給上方的資訊列），下方空間留給導覽角色站
+  fitY(sh) { const v = this.view(); return this.alignTop ? Math.min(this.alignTop, v.h - sh) : (v.h - sh) / 2; }
   fitAll(anim = true) {
     const v = this.view(), s = this.minScale() * (this.edit ? 0.96 : 1);
-    const tx = (v.w - this.W * s) / 2, ty = (v.h - this.H * s) / 2;
+    const tx = (v.w - this.W * s) / 2, ty = this.fitY(this.H * s);
     if (!anim) { this.s = s; this.tx = tx; this.ty = ty; this.apply(); return; }
     return this.animateTo(s, tx, ty);
   }
@@ -298,6 +301,7 @@ export class Mural {
   setPanLock(v) { this.panLock = v; this.root.classList.toggle('can-pan', !v); }
   _tap(cx, cy) {
     const w = this.toWorld(cx, cy);
+    if (!this.edit && !this.pickHandler && this.opts.interceptTap?.(cx, cy)) return;   // 例如點到站在畫面前的導覽角色
     if (this.pickHandler) { const h = this.pickHandler; this.pickHandler = null; this.root.classList.remove('picking'); h({ x: Math.round(w.x), y: Math.round(w.y) }); return; }
     if (this.edit) return;
     const o = hitTest(this.proj, w.x, w.y, Math.max(4, 10 / this.s));

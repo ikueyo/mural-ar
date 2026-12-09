@@ -8,11 +8,20 @@ import { ruleEditor, ruleSummary, stepEditor, STEP_TYPES } from './forms.js';
 import { MOTIONS, GUIDE_DEFAULTS, Guide } from '../guide.js';
 import { alignDialog, rebaseProject } from './align.js';
 
+// 螢幕比例：測試模式與「🐱 開啟3D模型」預覽共用（尺寸是瀏覽器裡的 CSS 像素）
+const DEVICES = {
+  ipad7: { w: 1080, h: 810, name: '平板（iPad 第 7 代 4:3）', short: '平板 iPad 7' },
+  desktop: { w: 1920, h: 1080, name: '電腦桌機（16:9）', short: '電腦桌機' },
+  fill: { name: '填滿視窗' },
+};
+const devSize = () => DEVICES[E.device].w ? DEVICES[E.device] : DEVICES.desktop;
+
 const $ = (s) => document.querySelector(s);
 const E = window.E = {
   proj: null, files: new Map(), urls: new Map(), dir: null, dirty: new Set(), mural: null,
   sel: null, tab: 'objects', undo: [], stepOpen: 0, mode: 'edit',
 };
+E.device = DEVICES[localStorage.getItem('mq-device')] ? localStorage.getItem('mq-device') : 'ipad7';
 
 // ---------- 小工具 ----------
 function toast(t, ms = 2400) { const el = $('#toast'); el.textContent = t; el.classList.add('on'); clearTimeout(toast._t); toast._t = setTimeout(() => el.classList.remove('on'), ms); }
@@ -70,9 +79,11 @@ async function openProject(json, files, dir, { keepUndo = false, selectId } = {}
     onSelect: (o) => select(o ? { type: 'object', id: o.id } : null),
     onDragging: (o) => updateXYFields(o),
     onMoved: (o) => { o.home = { ...o.home, x: o.x, y: o.y }; changed(); },
+    onView: () => { E.guide?.relayout(); placeIpadFrame(); },
     onMarkerMoved: (lm, at) => { lm.marker = at; select({ type: 'landmark', id: lm.id }); changed(); toast(`已移動「${lm.name?.zh || lm.id}」的標籤`); },
   });
   E.mural.setPanLock(!E.freePan);
+  if (E.preview3d) setTimeout(syncPreview, 0);
   refreshMarkers();
   E.mural.fitAll(false);
   if (!keepUndo) { E.undo = [JSON.stringify(serialize())]; }
@@ -89,6 +100,7 @@ function changed({ list = false, props = false, markers = true } = {}) {
   status('有未儲存的修改', true);
   if (list) renderList();
   if (props) renderProps();
+  if (E.preview3d) { clearTimeout(E._pv); E._pv = setTimeout(syncPreview, 300); }
   clearTimeout(undoTimer);
   undoTimer = setTimeout(() => {
     const snap = JSON.stringify(serialize());
@@ -216,6 +228,28 @@ $('#bNew').onclick = async () => {
 };
 $('#bUndo').onclick = undo;
 $('#bFit').onclick = () => E.mural?.fitAll();
+// 螢幕比例選單（兩處同步）
+function setDevice(v) {
+  E.device = v; localStorage.setItem('mq-device', v);
+  for (const id of ['#testDevice', '#previewDevice']) $(id).value = v;
+  fitTestFrame(); if (E.guide) { E.guide.relayout(); placeIpadFrame(); }
+}
+for (const id of ['#testDevice', '#previewDevice']) {
+  const el = $(id); el.append(...Object.entries(DEVICES).filter(([k]) => id === '#testDevice' || k !== 'fill').map(([k, d]) => h('option', { value: k }, id === '#previewDevice' ? d.short : d.name)));
+  el.onchange = () => setDevice(el.value);
+}
+setDevice(E.device);
+// 測試畫面照選的螢幕比例：iframe 用該螢幕的實際大小，再整個縮放放進編輯區（版面跟實機一樣）
+function fitTestFrame() {
+  const f = $('#testFrame'), box = f.parentElement.getBoundingClientRect(), D = DEVICES[E.device];
+  if (!D.w) { Object.assign(f.style, { width: '', height: '', left: '', top: '', transform: '' }); f.classList.remove('device'); return; }
+  const aw = box.width - 24, ah = box.height - 40 - 24, k = Math.min(1, aw / D.w, ah / D.h);
+  f.classList.add('device');
+  Object.assign(f.style, { width: D.w + 'px', height: D.h + 'px', transform: `scale(${k})`,
+    left: (box.width - D.w * k) / 2 + 'px', top: 40 + (box.height - 40 - D.h * k) / 2 + 'px' });
+}
+new ResizeObserver(() => fitTestFrame()).observe($('#testFrame').parentElement);
+$('#b3d').onclick = () => { E.preview3d = !E.preview3d; syncPreview(); };
 $('#bPan').onclick = () => { E.freePan = !E.freePan; $('#bPan').classList.toggle('on', !!E.freePan); E.mural?.setPanLock(!E.freePan); };
 async function confirmDiscard() { return !(E.proj && E.dirty.size) || confirm('目前有未儲存的修改，確定要放棄嗎？'); }
 window.addEventListener('beforeunload', (e) => { if (E.proj && E.dirty.size) { e.preventDefault(); e.returnValue = ''; } });
@@ -316,6 +350,7 @@ function select(s) {
   else E.mural?.select(null);
   if (s?.type === 'landmark') { const lm = E.proj.landmarkById[s.id]; if (lm) E.mural.highlight(lm.objects || []); } else E.mural?.highlight([]);
   renderList(); renderProps();
+  if (E.preview3d) syncPreview();
 }
 const isSel = (type, id) => E.sel?.type === type && E.sel.id === id;
 function renderList() {
@@ -562,7 +597,9 @@ function renderLevelProps(P, lv) {
     row(field('屬於哪個地標', sel([['', '（選地標）'], ...p.landmarks.map((l) => [l.id, l.name?.zh || l.id])], lv.landmark, (v) => {
       lv.landmark = v; const lm = p.landmarkById[v]; if (lm) lm.level = lv.id; changed();
     })), field('過關獎勵單字', txt(lv.reward?.word, (v) => { lv.reward = { stamp: true, ...lv.reward, word: v }; changed(); }))),
-    field('要先完成哪些關卡才解鎖', multi(p.levels.filter((x) => x !== lv).map((l) => [l.id, l.title?.zh || l.id]), lv.unlock, (v) => { lv.unlock = v; changed(); })));
+    field('要先完成哪些關卡才解鎖', multi(p.levels.filter((x) => x !== lv).map((l) => [l.id, l.title?.zh || l.id]), lv.unlock, (v) => { lv.unlock = v; changed(); })),
+    p.guide?.object ? chk(!!lv.guideHome, (v) => { if (v) lv.guideHome = true; else delete lv.guideHome; changed(); syncPreview(); },
+      ` 這一關${p.guide.name?.zh || '導覽角色'}回到壁畫裡（2D，不跳出來；說話時在壁畫上冒泡泡）`) : null);
   const box = h('div', { class: 'sec steps' }, h('h4', {}, '步驟'));
   lv.steps.forEach((s, i) => {
     box.append(h('div', { class: 'srow' + (E.stepOpen === i ? ' on' : ''), onclick: () => { E.stepOpen = E.stepOpen === i ? -1 : i; renderProps(); } },
@@ -764,8 +801,9 @@ function renderGuideProps(P) {
     h('h4', {}, '站在畫面哪裡'),
     row(field('位置', sel([['left', '左下角'], ['right', '右下角']], g.dock || 'left', set('dock'))),
       field('大小（畫面高度 %）', num(g.size ?? 46, set('size')))),
+    chk(!!g.stay, (v) => { g.stay = v; changed({ props: true }); }, ' 進入壁畫就跳出來，一直站在畫面上（個別關卡可以設定留在壁畫裡）'),
     field('跳出來之後，壁畫上的原位', sel([['hide', '變空的（背景圖要是乾淨的）'], ['ghost', '留下淡淡的影子']], g.leave || 'hide', set('leave'))),
-    row(field('說完幾秒後回到壁畫（0＝不回去）', num(g.returnAfter ?? 6, set('returnAfter'))),
+    row(field(g.stay ? '說完幾秒後收起對話泡泡' : '說完幾秒後回到壁畫（0＝不回去）', num(g.returnAfter ?? 6, set('returnAfter'))),
       field('答錯幾次自動出來提示（0＝關閉）', num(g.autoHint ?? 2, set('autoHint')))),
     h('h4', {}, '進入壁畫時打招呼（選填）'),
     field('英文', txt(g.greet.text, (v) => { g.greet.text = v; changed(); }, { placeholder: "Hi! I'm Station Master Mikan." })),
@@ -829,7 +867,7 @@ E.tryRun = async (actions) => {
   const rt = new Runtime(E.proj, E.mural, { say: (t, a) => sfx.say(t, a ? url(a) : null), message: (t) => toast('訊息：' + t), completeStep: () => toast('（完成這一步）'), guide });
   await rt.run(JSON.parse(JSON.stringify(actions)));
   setTimeout(() => E.resetAll(), 900);
-  if (guide?.state === 'out') { clearTimeout(E._guideBack); E._guideBack = setTimeout(() => guide.goBack(), 2500); }
+  if (guide?.state === 'out' && !E.preview3d) { clearTimeout(E._guideBack); E._guideBack = setTimeout(() => guide.goBack(), 2500); }
 };
 // 試跑時讓導覽角色真的在編輯畫面上跳出來說話（設定改過才重建，3D 模型不用每次重載）
 function editorGuide() {
@@ -838,8 +876,33 @@ function editorGuide() {
   const key = JSON.stringify(g) + '|' + E.urls.size;
   if (E.guide && E.guideKey === key && E.guide.mural === E.mural) return E.guide;
   E.guide?.destroy(); E.guideKey = key;
-  E.guide = new Guide($('#canvas'), E.proj, E.mural, { onTap: () => {} });
+  E.guide = new Guide($('#canvas'), E.proj, E.mural, { onTap: () => {}, frame: ipadFrame });
   return E.guide;
+}
+// 模擬學生的螢幕（橫放，壁畫等比例放進去），站長的大小、位置跟實際畫面一樣
+function ipadFrame() {
+  const D = devSize(), m = E.mural, W = m.W, H = m.H, sd = Math.min(D.w / W, D.h / H);
+  const dw = D.w / sd, dh = D.h / sd;          // 螢幕在壁畫座標裡的大小
+  return { left: m.tx + (W - dw) / 2 * m.s, top: m.ty + (H - dh) / 2 * m.s, w: dw * m.s, h: dh * m.s, k: m.s / sd };
+}
+function placeIpadFrame() {
+  const el = $('#ipadFrame'); if (!el) return;
+  const on = E.preview3d && E.mode === 'edit' && E.mural;
+  el.classList.toggle('hidden', !on); if (!on) return;
+  const f = ipadFrame(); Object.assign(el.style, { left: f.left + 'px', top: f.top + 'px', width: f.w + 'px', height: f.h + 'px' });
+  el.firstElementChild.textContent = devSize().name.replace(/（.*/, '') + ' 畫面';
+}
+// 「🐱 開啟3D模型」：編輯時讓站長站在畫面上（跟學生看到的一樣），選到「留在壁畫裡」的關卡就回到 2D
+function syncPreview() {
+  $('#b3d').classList.toggle('on', !!E.preview3d);
+  placeIpadFrame();
+  if (!E.preview3d || E.mode !== 'edit' || !E.proj) { if (E.guide?.state === 'out') E.guide.goBack(); return; }
+  const g = editorGuide();
+  if (!g) { E.preview3d = false; $('#b3d').classList.remove('on'); placeIpadFrame(); return toast('先到「導覽」分頁設定導覽角色'); }
+  const lv = E.sel?.type === 'level' && E.proj.levelById[E.sel.id];
+  if (lv?.guideHome) { if (!g.home) { g.setHome(true); toast(`這一關${g.name.zh}留在壁畫裡（2D）`); } return; }
+  g.home = false;
+  if (g.state === 'in') g.come({ instant: !!E.previewShown }); E.previewShown = true;
 }
 E.resetAll = () => {
   if (!trySnap) return;
@@ -874,6 +937,8 @@ function setMode(m) {
     restartTest();
   } else { $('#testFrame').src = 'about:blank'; E.mural?.fitAll(false); }
   if (m === 'test') { E.guide?.destroy(); E.guide = null; }   // 測試畫面有自己的導覽角色
+  else if (E.preview3d) { E.previewShown = false; setTimeout(syncPreview, 50); }
+  placeIpadFrame();
 }
 function startTest(levelId) { setMode('test'); $('#testFrom').value = levelId || ''; restartTest(); }
 function restartTest() {

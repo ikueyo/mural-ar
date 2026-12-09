@@ -4,7 +4,8 @@ import { Mural, IDLE_NAMES } from '../mural.js';
 import { Runtime } from '../runtime.js';
 import * as sfx from '../sfx.js';
 import { h, field, row, sel, txt, num, chk, btn, multi, area } from './ui.js';
-import { ruleEditor, ruleSummary, stepEditor, STEP_TYPES } from './forms.js';
+import { ruleEditor, ruleSummary, stepEditor, STEP_TYPES, dispName, ruleTitle, withListen } from './forms.js';
+import { checkProject } from './check.js';
 import { MOTIONS, GUIDE_DEFAULTS, Guide } from '../guide.js';
 import { alignDialog, rebaseProject } from './align.js';
 
@@ -88,10 +89,11 @@ async function openProject(json, files, dir, { keepUndo = false, selectId } = {}
   if (E.preview3d) setTimeout(syncPreview, 0);
   refreshMarkers();
   E.mural.fitAll(false);
-  if (!keepUndo) { E.undo = [JSON.stringify(serialize())]; }
+  if (!keepUndo) { E.undo = [JSON.stringify(serialize())]; E.redo = []; }
   E.sel = selectId ? E.sel : null;
   renderList(); renderProps();
   status(dir ? `資料夾：${dir.name}` : '尚未選擇儲存位置', E.dirty.size > 0);
+  updateCheckBadge();
 }
 
 let undoTimer;
@@ -106,17 +108,28 @@ function changed({ list = false, props = false, markers = true } = {}) {
   clearTimeout(undoTimer);
   undoTimer = setTimeout(() => {
     const snap = JSON.stringify(serialize());
-    if (snap !== E.undo.at(-1)) { E.undo.push(snap); if (E.undo.length > 60) E.undo.shift(); }
+    if (snap !== E.undo.at(-1)) { E.undo.push(snap); if (E.undo.length > 60) E.undo.shift(); E.redo = []; }   // 有新的修改：重做的紀錄作廢
+    updateCheckBadge();
   }, 400);
 }
 E.changed = changed;
 async function undo() {
+  clearTimeout(undoTimer);
   if (E.undo.length < 2) return toast('沒有可以復原的步驟');
-  E.undo.pop();
+  (E.redo ??= []).push(E.undo.pop());
   const keepSel = E.sel;
   await openProject(JSON.parse(E.undo.at(-1)), E.files, E.dir, { keepUndo: true });
   E.sel = keepSel; renderList(); renderProps();
-  E.dirty.add('project.json'); status('已復原（尚未儲存）', true);
+  E.dirty.add('project.json'); status('已復原（尚未儲存）', true); updateCheckBadge();
+}
+async function redo() {
+  clearTimeout(undoTimer);
+  if (!E.redo?.length) return toast('沒有可以重做的步驟');
+  const snap = E.redo.pop(); E.undo.push(snap);
+  const keepSel = E.sel;
+  await openProject(JSON.parse(snap), E.files, E.dir, { keepUndo: true });
+  E.sel = keepSel; renderList(); renderProps();
+  E.dirty.add('project.json'); status('已重做（尚未儲存）', true); updateCheckBadge();
 }
 
 function refreshMarkers() {
@@ -144,20 +157,50 @@ async function writeFile(dir, path, blob) {
   const fh = await d.getFileHandle(parts.at(-1), { create: true });
   const w = await fh.createWritable(); await w.write(blob); await w.close();
 }
+// 記住上次開的資料夾（存在瀏覽器裡），下次可以一鍵繼續
+const handleDB = () => new Promise((ok, no) => { const r = indexedDB.open('mq-editor', 1); r.onupgradeneeded = () => r.result.createObjectStore('kv'); r.onsuccess = () => ok(r.result); r.onerror = () => no(r.error); });
+async function rememberDir(dir) { try { const d = await handleDB(); d.transaction('kv', 'readwrite').objectStore('kv').put(dir, 'lastDir'); } catch {} }
+async function lastDir() { try { const d = await handleDB(); return await new Promise((ok) => { const q = d.transaction('kv').objectStore('kv').get('lastDir'); q.onsuccess = () => ok(q.result || null); q.onerror = () => ok(null); }); } catch { return null; } }
 $('#bOpen').onclick = async () => {
-  if (!window.showDirectoryPicker) return toast('這個瀏覽器不支援直接開資料夾，請用電腦版 Chrome，或改用「匯入 zip」');
+  if (!window.showDirectoryPicker) return toast('這個瀏覽器不支援直接開資料夾，請用電腦版 Chrome 或 Edge，或改用「匯入 zip」');
   if (!(await confirmDiscard())) return;
+  try { await openDir(await showDirectoryPicker({ mode: 'readwrite', id: 'mural-project' })); }
+  catch (e) { if (e.name !== 'AbortError') toast('開啟失敗：' + e.message); }
+};
+async function openDir(dir) {
   try {
-    const dir = await showDirectoryPicker({ mode: 'readwrite', id: 'mural-project' });
     const files = await readDir(dir);
     if (!files.has('project.json')) return toast('這個資料夾裡沒有 project.json，請選專案資料夾（例如 projects/boai）');
     const json = JSON.parse(await files.get('project.json').text());
     files.delete('project.json');
     E.dirty = new Set();
     await openProject(json, files, dir);
-    toast(`已開啟「${dir.name}」`);
+    rememberDir(dir);
+    toast(`已開啟「${dir.name}」，按儲存會直接存回這個資料夾`);
   } catch (e) { if (e.name !== 'AbortError') toast('開啟失敗：' + e.message); }
-};
+}
+// 開始畫面：依「本機／網站」說明三種開法各存到哪裡；有上次的資料夾就提供「繼續編輯」
+(async () => {
+  const box = $('#empty'); if (!box) return;
+  const local = /^(localhost|127\.0\.0\.1)$/.test(location.hostname);
+  const canDir = !!window.showDirectoryPicker;
+  const dir = canDir ? await lastDir() : null;
+  box.innerHTML = '';
+  box.append(...[h('h2', {}, '開始編輯'),
+    local ? h('div', { class: 'note' }, '🖥 本機版：按「📂 開啟資料夾」選 mural-ar 裡的 projects\\boai，存檔會直接寫回這台電腦；改好後雙擊「發布到網站.bat」放上網站。')
+      : h('div', { class: 'note' }, '🌐 網站版：可以「載入網站版本」修改，但存檔時要選一個資料夾存放；平常建議在自己電腦上雙擊「本機啟動編輯器.bat」編輯。'),
+    !canDir ? h('div', { class: 'note warn' }, '⚠ 這個瀏覽器不能直接存回資料夾，只能「匯出 zip」。請改用電腦版 Chrome 或 Edge。') : null,
+    dir ? h('button', { class: 'ebtn primary big', onclick: async () => {
+      try { if ((await dir.requestPermission({ mode: 'readwrite' })) !== 'granted') return toast('需要允許存取資料夾才能繼續'); await openDir(dir); }
+      catch (e) { toast('開不了上次的資料夾，請改按「📂 開啟資料夾」：' + e.message); }
+    } }, `📂 繼續編輯「${dir.name}」（上次的資料夾）`) : null,
+    h('table', { class: 'open-ways' },
+      h('tr', {}, h('th', {}, '開法'), h('th', {}, '什麼時候用'), h('th', {}, '存檔存到哪裡')),
+      h('tr', {}, h('td', {}, h('b', {}, '📂 開啟資料夾')), h('td', {}, '平常編輯教材'), h('td', {}, '直接存回你選的資料夾（例如 projects\\boai）')),
+      h('tr', {}, h('td', {}, h('b', {}, '🌐 載入網站版本')), h('td', {}, '手邊沒有專案資料夾，想看或修改網站上的內容'), h('td', {}, '第一次存檔時要選資料夾；不會直接改到網站')),
+      h('tr', {}, h('td', {}, h('b', {}, '✨ 新專案')), h('td', {}, '做一面新的壁畫'), h('td', {}, '第一次存檔時選一個新的空資料夾'))),
+    h('p', { class: 'muted' }, '建議使用電腦版 Chrome 或 Edge。')].filter(Boolean));
+})();
 $('#bWeb').onclick = async () => {
   if (E.loadingWeb || !(await confirmDiscard())) return;
   const bw = $('#bWeb'), prog = loadProgress();
@@ -197,8 +240,10 @@ async function save() {
   if (!E.proj) return;
   try {
     if (!E.dir) {
-      if (!window.showDirectoryPicker) return exportZip();
+      if (!window.showDirectoryPicker) { toast('這個瀏覽器不能直接存回資料夾，改成下載 zip'); return exportZip(); }
+      if (!confirm('這份內容還沒有存放的資料夾。\n\n接下來請選一個資料夾存放：\n・要更新網站上的教材 → 選 mural-ar 裡的 projects\\boai\n・做新的壁畫 → 選一個新的空資料夾')) return;
       E.dir = await showDirectoryPicker({ mode: 'readwrite', id: 'mural-project' });
+      rememberDir(E.dir);
       E.dirty = new Set(['project.json', ...E.files.keys()]);
     }
     status('儲存中…', true);
@@ -207,10 +252,13 @@ async function save() {
     await writeFile(E.dir, 'project.json', new Blob([JSON.stringify(serialize(), null, 1)], { type: 'application/json' }));
     E.dirty.clear();
     status(`已儲存到「${E.dir.name}」 ${new Date().toLocaleTimeString('zh-TW', { hour: '2-digit', minute: '2-digit' })}`);
-    toast(`已儲存（project.json${n ? ` 與 ${n} 個素材檔` : ''}）`);
+    const errs = issues().filter((x) => x.sev === 'error').length;
+    toast(`已儲存（project.json${n ? ` 與 ${n} 個素材檔` : ''}）${errs ? `；還有 ${errs} 個問題，按「✅ 檢查」查看` : ''}`);
   } catch (e) { if (e.name !== 'AbortError') toast('儲存失敗：' + e.message); }
 }
 $('#bSave').onclick = save;
+$('#bCheck').onclick = () => { if (!E.proj) return toast('先開啟或建立專案'); select({ type: 'check' }); };
+$('#bRedo').onclick = () => redo();
 
 async function exportZip() {
   if (!E.proj) return;
@@ -385,7 +433,7 @@ function renderList() {
     p.objects.forEach((o, i) => {
       const thumb = o.kind === 'button' ? h('span', { class: 'tag' }, '🔘') : o.kind === 'hotspot' ? h('span', { class: 'tag' }, '🎯') : (() => { const c = h('canvas', { width: 36, height: 28 }); const g = c.getContext('2d'); const k = Math.min(36 / o.nw, 28 / o.nh); g.drawImage(o._costumes.default.canvas, (36 - o.nw * k) / 2, (28 - o.nh * k) / 2, o.nw * k, o.nh * k); return c; })();
       L.append(h('div', { class: 'item' + (isSel('object', o.id) ? ' on' : ''), onclick: () => select({ type: 'object', id: o.id }) },
-        thumb, h('span', { class: 'nm' }, o.label?.zh || o.id), o.anim ? h('span', { class: 'tag', title: '有去背動畫' }, '🎞') : null,
+        thumb, h('span', { class: 'nm' }, dispName(p, o)), o.anim ? h('span', { class: 'tag', title: '有去背動畫' }, '🎞') : null,
         o.visible === false ? h('span', { class: 'tag', title: '一開始隱藏' }, '🙈') : null, o.locked ? h('span', { class: 'tag' }, '🔒') : null,
         btn('↑', (e) => { e.stopPropagation(); if (i < p.objects.length - 1) { [p.objects[i], p.objects[i + 1]] = [p.objects[i + 1], p.objects[i]]; E.mural.reorder(); changed({ list: true }); } }, 'icon'),
         btn('↓', (e) => { e.stopPropagation(); if (i > 0) { [p.objects[i], p.objects[i - 1]] = [p.objects[i - 1], p.objects[i]]; E.mural.reorder(); changed({ list: true }); } }, 'icon')));
@@ -431,13 +479,13 @@ function renderList() {
     const says = [...p.rules.map((r, i) => [r, i])].filter(([r]) => (r.do || []).some((a) => /^guide/.test(a.do)));
     if (says.length) L.append(h('p', { class: 'muted' }, '用到導覽角色的規則：'));
     for (const [r, i] of says) L.append(h('div', { class: 'item', onclick: () => { document.querySelector('#tabs [data-tab=rules]').click(); select({ type: 'rule', id: i }); } },
-      '⚡', h('span', { class: 'nm' }, r.name || ruleSummary(E, r))));
+      '⚡', h('span', { class: 'nm' }, ruleTitle(E, r))));
   }
   if (E.tab === 'rules') {
     L.append(h('p', { class: 'muted' }, '這裡是整面壁畫隨時有效的規則。只在某一步有效的規則，請到「關卡」→ 自訂步驟裡設定。'));
     L.append(h('div', { class: 'acts-row' }, btn('＋ 規則', () => { p.rules.push({ name: '', when: { event: 'tap' }, if: [], do: [] }); changed({ list: true }); select({ type: 'rule', id: p.rules.length - 1 }); }, 'add')));
     p.rules.forEach((r, i) => L.append(h('div', { class: 'item' + (isSel('rule', i) ? ' on' : ''), onclick: () => select({ type: 'rule', id: i }) },
-      '⚡', h('span', { class: 'nm', title: ruleSummary(E, r) }, r.name || ruleSummary(E, r)))));
+      '⚡', h('span', { class: 'nm', title: ruleSummary(E, r) }, ruleTitle(E, r)))));
   }
 }
 
@@ -477,11 +525,37 @@ function renderProps() {
   if (s.type === 'level') return renderLevelProps(P, E.proj.levelById[s.id]);
   if (s.type === 'templates') return renderTemplates(P);
   if (s.type === 'guide') return renderGuideProps(P);
+  if (s.type === 'check') return renderCheck(P);
   if (s.type === 'rule') {
     const r = E.proj.rules[s.id]; if (!r) return;
     P.append(h('h3', {}, '⚡ 規則'), ruleEditor(E, r, () => changed(), () => { E.proj.rules.splice(s.id, 1); E.sel = null; changed({ list: true, props: true }); }));
   }
 }
+// ---------- ✅ 內容檢查 ----------
+function issues() { return E.proj ? checkProject(E.proj, (r) => ruleTitle(E, r)) : []; }
+function updateCheckBadge() {
+  const b = $('#bCheck'); if (!b) return;
+  const list = issues(), err = list.filter((x) => x.sev === 'error').length;
+  b.querySelector('b').textContent = list.length ? String(list.length) : '';
+  b.classList.toggle('has-error', err > 0); b.classList.toggle('has-warn', !err && list.length > 0);
+  b.title = list.length ? `有 ${err} 個問題、${list.length - err} 個提醒` : '沒有發現問題';
+  if (E.sel?.type === 'check') renderProps();
+}
+function goIssue(go) {
+  const tab = { level: 'levels', landmark: 'landmarks', rule: 'rules', guide: 'guide', object: 'objects' }[go.type];
+  if (tab && E.tab !== tab) document.querySelector(`#tabs [data-tab=${tab}]`).click();
+  select({ type: go.type, id: go.id });
+  if (go.step != null) { E.stepOpen = go.step; renderProps(); $('#props .srow.on')?.scrollIntoView({ block: 'center' }); }
+}
+function renderCheck(P) {
+  const list = issues(), err = list.filter((x) => x.sev === 'error');
+  P.append(h('h3', {}, '✅ 內容檢查', btn('重新檢查', () => renderProps(), 'small')));
+  if (!list.length) return P.append(h('div', { class: 'note ok' }, '沒有發現問題，可以放心測試和發布。'));
+  P.append(h('p', { class: 'muted' }, `${err.length} 個問題（🔴 學生會卡住或點了沒反應）、${list.length - err.length} 個提醒（🟡 可能是故意的，請確認）。點一項就跳過去修改。`));
+  for (const x of list) P.append(h('div', { class: 'issue ' + x.sev, onclick: () => goIssue(x.go) },
+    h('span', { class: 'dot' }, x.sev === 'error' ? '🔴' : '🟡'), h('div', {}, h('b', {}, x.where), h('div', {}, x.text))));
+}
+
 function renderProjectProps(P) {
   const p = E.proj;
   P.append(h('h3', {}, '專案設定'),
@@ -490,7 +564,7 @@ function renderProjectProps(P) {
     field('畫布尺寸', h('span', { class: 'muted' }, `${p.canvas.width} × ${p.canvas.height}（跟背景圖一樣）`)),
     field('地標標籤大小（全部）', pctSlider(p.canvas.markerSize ?? 100, (v) => { p.canvas.markerSize = v; refreshMarkers(); changed({ markers: false }); })),
     field('掃描辨識圖張數', num(p.entry?.targetCount, (v) => { p.entry = { ...p.entry, targetCount: v }; changed(); })),
-    h('div', { class: 'note' }, '點畫布上的物件、或左側清單的項目來編輯。物件素材請用「跟背景同尺寸、物件留在原位的透明 PNG」，匯入後會自動對齊。'));
+    h('div', { class: 'note' }, '點畫布上的物件、或左側清單的項目來編輯。物件素材：任何大小的去背 PNG／GIF 都可以，匯入後放在畫面中央，再拖到正確位置（跟背景同尺寸、物件留在原位的透明 PNG 會自動對齊）。'));
 }
 
 function renderObjectProps(P, o) {
@@ -556,7 +630,7 @@ function renderObjectProps(P, o) {
     P.append(an);
   }
   // 這個物件的點擊規則
-  const rs = h('div', { class: 'sec' }, h('h4', {}, `點擊「${o.label?.zh || o.id}」時`));
+  const rs = h('div', { class: 'sec' }, h('h4', {}, `點擊「${dispName(E.proj, o)}」時`));
   E.proj.rules.forEach((r, i) => {
     if (r.when?.event === 'tap' && r.when.target === o.id) rs.append(ruleEditor(E, r, () => changed(), () => { E.proj.rules.splice(i, 1); changed({ props: true }); }));
   });
@@ -591,7 +665,7 @@ async function duplicate(o) {
 }
 function removeObject(o) {
   const used = JSON.stringify([E.proj.rules, E.proj.levels, E.proj.landmarks]).includes(`"${o.id}"`);
-  if (!confirm(`確定刪除「${o.label?.zh || o.id}」？${used ? '\n（有規則、關卡或地標用到它，那些設定會失效）' : ''}`)) return;
+  if (!confirm(`確定刪除「${dispName(E.proj, o)}」？${used ? '\n（有規則、關卡或地標用到它，那些設定會失效）' : ''}`)) return;
   E.proj.objects.splice(E.proj.objects.indexOf(o), 1); E.mural.removeObject(o);
   E.sel = null; changed({ list: true, props: true });
 }
@@ -607,7 +681,7 @@ function renderLandmarkProps(P, lm) {
   const p = E.proj;
   P.append(h('h3', {}, '📍 地標', btn('刪除', () => { if (!confirm('確定刪除這個地標？')) return; p.landmarks.splice(p.landmarks.indexOf(lm), 1); E.sel = null; changed({ list: true, props: true }); }, 'danger small')),
     row(field('中文名稱', txt(lm.name?.zh, (v) => { lm.name = { ...lm.name, zh: v }; changed(); renderListSoon(); })), field('英文名稱', txt(lm.name?.en, (v) => { lm.name = { ...lm.name, en: v }; changed(); }))),
-    field('包含哪些物件（選取地標時會標示出來）', multi(p.objects.map((o) => [o.id, o.label?.zh || o.id]), lm.objects, (v) => { lm.objects = v; E.mural.highlight(v); changed(); })),
+    field('包含哪些物件（選取地標時會標示出來）', multi(p.objects.map((o) => [o.id, dispName(p, o)]), lm.objects, (v) => { lm.objects = v; E.mural.highlight(v); changed(); })),
     field('連到哪一關', sel([['', '（還沒有）'], ...p.levels.map((l) => [l.id, l.title?.zh || l.id])], lm.level, (v) => {
       lm.level = v; const lv = p.levelById[v]; if (lv) lv.landmark = lm.id; changed();
     })),
@@ -722,7 +796,7 @@ function renderTemplates(P) {
   P.append(h('h3', {}, '✨ 從範本建立關卡'),
     h('p', { class: 'muted' }, '選一種範本和要用的物件，就會自動建好地標和整關步驟，之後再改題目文字就好。物件的英文名稱會拿來出題，請先在物件分頁填好。'),
     ...Object.entries(TEMPLATES).map(([k, t]) => h('div', { class: 'tpl-card' + (st.kind === k ? ' on' : ''), onclick: () => { st.kind = k; renderProps(); } }, h('b', {}, t.name), h('p', {}, t.desc))),
-    field('用哪些物件', multi(E.proj.objects.filter((o) => o.kind !== 'button').map((o) => [o.id, `${o.label?.zh || o.id}${o.label?.en ? '（' + o.label.en + '）' : '（還沒有英文名稱）'}`]), st.ids, (v) => (st.ids = v))),
+    field('用哪些物件', multi(E.proj.objects.filter((o) => o.kind !== 'button').map((o) => [o.id, `${dispName(E.proj, o)}${o.label?.en ? '（' + o.label.en + '）' : '（還沒有英文名稱）'}`]), st.ids, (v) => (st.ids = v))),
     field('關卡名稱', txt(st.title, (v) => (st.title = v), { placeholder: '例如：認識交通工具' })),
     btn('建立關卡', () => {
       const t = TEMPLATES[st.kind];
@@ -817,7 +891,7 @@ function renderGuideProps(P) {
   if (!p.guide?.object) {
     P.append(h('h3', {}, '🐱 導覽角色'),
       h('div', { class: 'note' }, '選一個壁畫裡的角色物件（去背圖）當導覽小幫手。學生點它、或答錯太多次時，它會跳出畫面說話、給提示。'),
-      field('哪個物件當導覽角色', sel([['', '（選物件）'], ...imgs.map((o) => [o.id, o.label?.zh || o.id])], '', (v) => {
+      field('哪個物件當導覽角色', sel([['', '（選物件）'], ...imgs.map((o) => [o.id, dispName(p, o)])], '', (v) => {
         if (!v) return; const o = p.objById[v];
         p.guide = { ...GUIDE_DEFAULTS, object: v, name: { zh: o.label?.zh || '', en: o.label?.en || '' } }; changed({ list: true, props: true });
       })));
@@ -827,7 +901,7 @@ function renderGuideProps(P) {
   g.greet ??= {};
   P.append(h('h3', {}, '🐱 導覽角色', h('span', {}, btn('▶ 測試看看', () => startTest(), 'small'), ' ',
       btn('取消導覽角色', () => { if (confirm('確定不使用導覽角色？（物件本身不會刪除）')) { delete p.guide; changed({ list: true, props: true }); } }, 'danger small'))),
-    field('哪個物件當導覽角色', sel(imgs.map((o) => [o.id, o.label?.zh || o.id]), g.object, (v) => { g.object = v; changed({ list: true }); })),
+    field('哪個物件當導覽角色', sel(imgs.map((o) => [o.id, dispName(p, o)]), g.object, (v) => { g.object = v; changed({ list: true }); })),
     row(field('中文名稱', txt(g.name?.zh, (v) => { g.name = { ...g.name, zh: v }; changed(); })),
       field('英文名稱', txt(g.name?.en, (v) => { g.name = { ...g.name, en: v }; changed(); }))),
     h('h4', {}, '站在畫面哪裡'),
@@ -838,7 +912,7 @@ function renderGuideProps(P) {
     row(field(g.stay ? '說完幾秒後收起對話泡泡' : '說完幾秒後回到壁畫（0＝不回去）', num(g.returnAfter ?? 6, set('returnAfter'))),
       field('答錯幾次自動出來提示（0＝關閉）', num(g.autoHint ?? 2, set('autoHint')))),
     h('h4', {}, '進入壁畫時打招呼（選填）'),
-    field('英文', txt(g.greet.text, (v) => { g.greet.text = v; changed(); }, { placeholder: "Hi! I'm Station Master Mikan." })),
+    field('英文', withListen(txt(g.greet.text, (v) => { g.greet.text = v; changed(); }, { placeholder: "Hi! I'm Station Master Mikan." }))),
     field('中文字幕', txt(g.greet.zh, (v) => { g.greet.zh = v; changed(); }, { placeholder: '嗨！我是貓站長。' })),
     field('打招呼的動作', sel(Object.entries(MOTIONS), g.greet.motion || 'wave', (v) => { g.greet.motion = v; changed(); })),
     h('div', { class: 'note' }, '學生點導覽角色時：如果「規則」裡有設定點它要做什麼，就照規則；沒有的話，它會唸出這一步的「提示」；在地圖上則提醒下一關。關卡步驟裡按「💡 提示」時，它也會出來說。'));
@@ -946,6 +1020,7 @@ E.resetAll = () => {
 window.addEventListener('keydown', (e) => {
   const typing = /INPUT|TEXTAREA|SELECT/.test(document.activeElement?.tagName);
   if ((e.ctrlKey || e.metaKey) && e.key === 's') { e.preventDefault(); save(); return; }
+  if ((e.ctrlKey || e.metaKey) && !typing && (e.key === 'y' || (e.key.toLowerCase() === 'z' && e.shiftKey))) { e.preventDefault(); redo(); return; }
   if ((e.ctrlKey || e.metaKey) && e.key === 'z' && !typing) { e.preventDefault(); undo(); return; }
   if (typing || E.mode !== 'edit' || E.sel?.type !== 'object') return;
   const o = E.proj.objById[E.sel.id]; if (!o) return;

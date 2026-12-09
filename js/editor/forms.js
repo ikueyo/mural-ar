@@ -3,9 +3,33 @@ import { h, field, row, sel, txt, area, num, chk, btn, multi } from './ui.js';
 import { EVENTS, OPS, COND_KINDS, ACTIONS, SOUNDS } from '../runtime.js';
 import { EFFECTS, IDLE_NAMES } from '../mural.js';
 import { MOTIONS } from '../guide.js';
+import * as sfx from '../sfx.js';
 
-const objName = (o) => `${o.label?.zh || o.id}${o.kind === 'button' ? '（按鈕）' : o.kind === 'hotspot' ? '（熱點）' : ''}`;
-const objOpts = (E, filter = () => true) => E.proj.objects.filter(filter).map((o) => [o.id, objName(o)]);
+// 清單、選單顯示用的物件名稱：中文名稱；同名的自動加編號（台灣獼猴 1、2、3）
+export function dispName(p, o) {
+  if (!o) return '';
+  const base = o.label?.zh || o.id;
+  const same = p.objects.filter((x) => (x.label?.zh || x.id) === base);
+  return same.length > 1 ? `${base} ${same.indexOf(o) + 1}` : base;
+}
+// 規則的顯示名稱：名稱裡的物件代號（monkey_1）換成中文名稱
+export function ruleTitle(E, r) {
+  let n = r.name || ruleSummary(E, r);
+  for (const o of [...E.proj.objects].sort((a, b) => b.id.length - a.id.length)) {
+    const esc = o.id.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+    n = n.replace(new RegExp(`(?<![A-Za-z0-9_])${esc}(?![A-Za-z0-9_])`, 'g'), dispName(E.proj, o));
+  }
+  return n;
+}
+// 英文欄位旁的 🔊 試聽（用跟 iPad 一樣的語音唸一次）
+export function withListen(input) {
+  const b = btn('🔊', () => { const t = input.value.replace(/\{[^}]*\}/g, '').trim(); if (t) { sfx.unlockAudio?.(); sfx.say(t); } else sfx.buzz?.(); }, 'icon listen');
+  b.title = '試聽（跟學生 iPad 上唸的一樣）';
+  return h('span', { class: 'with-listen' }, input, b);
+}
+
+const objName = (E, o) => `${E.proj.objById[o.id] ? dispName(E.proj, o) : o.label?.zh || o.id}${o.kind === 'button' ? '（按鈕）' : o.kind === 'hotspot' ? '（熱點）' : ''}`;
+const objOpts = (E, filter = () => true) => E.proj.objects.filter(filter).map((o) => [o.id, objName(E, o)]);
 const varOpts = (E) => (E.proj.variables || []).map((v) => [v.name, v.name]);
 const levelOpts = (E) => E.proj.levels.map((l) => [l.id, l.title?.zh || l.id]);
 
@@ -60,7 +84,7 @@ function actionFields(E, a, onChange, redraw) {
     case 'stopAnim': return [target((x) => x.anim?.image)];
     case 'costume': return [target((x) => x.costumes?.length), sel([['default', '原本的樣子'], ...(o?.costumes || []).map((c) => [c.name, c.name])], a.name || 'default', set('name'))];
     case 'reset': return [target()];
-    case 'say': return [txt(a.text, set('text'), { placeholder: 'English sentence（可用 {變數}）', class: 'w-m' }), txt(a.audio, set('audio'), { placeholder: '錄音檔（選填）audio/xx.mp3', class: 'w-m' })];
+    case 'say': return [withListen(txt(a.text, set('text'), { placeholder: 'English sentence（可用 {變數}）', class: 'w-m' })), txt(a.audio, set('audio'), { placeholder: '錄音檔（選填）audio/xx.mp3', class: 'w-m' })];
     case 'sound': return [sel(Object.entries(SOUNDS), a.name || 'ding', set('name'))];
     case 'message': return [txt(a.text, set('text'), { placeholder: '要顯示的文字（可用 {變數} 插入數值）', class: 'w-m' })];
     case 'setVar': return [sel([['', '（選變數）'], ...varOpts(E)], a.var, set('var')), '＝', txt(a.value, set('value'), { class: 'w-s' })];
@@ -68,7 +92,7 @@ function actionFields(E, a, onChange, redraw) {
     case 'wait': return [...ms('秒', 1)];
     case 'guideSay': return [
       E.proj.guide?.object ? null : h('span', { class: 'muted' }, '（先到「導覽」分頁選導覽角色）'),
-      txt(a.text, set('text'), { placeholder: 'English（會唸出來，可用 {變數}）', class: 'w-m' }),
+      withListen(txt(a.text, set('text'), { placeholder: 'English（會唸出來，可用 {變數}）', class: 'w-m' })),
       txt(a.zh, set('zh'), { placeholder: '中文字幕（選填）', class: 'w-m' }),
       sel(Object.entries(MOTIONS), a.motion || 'talk', set('motion')),
       sel([['', '（不指東西）'], ...objOpts(E)], a.point, set('point'), { title: '說話時指著哪個物件（物件會發光）' }),
@@ -121,7 +145,7 @@ export function ruleEditor(E, rule, onChange, onDelete) {
 }
 export function ruleSummary(E, r) {
   const w = r.when || {};
-  const t = w.event === 'tap' ? objName(E.proj.objById[w.target] || { id: w.target || '?' }) : w.event === 'levelStart' ? (E.proj.levelById[w.target]?.title?.zh || '?') : (w.target || '');
+  const t = w.event === 'tap' ? objName(E, E.proj.objById[w.target] || { id: w.target || '?' }) : w.event === 'levelStart' ? (E.proj.levelById[w.target]?.title?.zh || '?') : (w.target || '');
   return `當 ${EVENTS[w.event] || w.event}${t ? '「' + t + '」' : ''}${r.if?.length ? `，如果 ${r.if.length} 個條件` : ''}，就做 ${r.do?.length || 0} 個動作`;
 }
 
@@ -149,7 +173,7 @@ export function stepEditor(E, s, onChange) {
       const setL = (k) => (v) => { s.listen = { ...s.listen, [k]: v || undefined }; if (!s.listen.sound && !s.listen.text) delete s.listen; onChange(); };
       box.append(field('聽力題（選填）：先播聲音或唸一句英文，再作答', row(
         sel([['', '（不播音效）'], ...Object.entries(SOUNDS)], L.sound, setL('sound')),
-        txt(L.text, setL('text'), { placeholder: '或唸這句英文', class: 'w-m' }))));
+        withListen(txt(L.text, setL('text'), { placeholder: '或唸這句英文', class: 'w-m' })))));
     }
     if (s.type === 'wall') {
       box.prepend(field('回答方式', sel([['number', '輸入數字'], ['choice', '選項'], ['text', '輸入文字']], s.input || 'number', (v) => { s.input = v; onChange(); draw(); })));
@@ -165,7 +189,7 @@ export function stepEditor(E, s, onChange) {
       list.append(btn('＋ 配對', () => { s.pairs.push(['', '']); onChange(); draw(); }, 'add'));
       box.append(field('把單字拖到物件上', list));
     }
-    if (s.type === 'speak') box.append(field('要唸的句子', txt(s.text, set('text'))), field('示範錄音檔（選填）', txt(s.audio, set('audio'), { placeholder: 'audio/xx.mp3' })));
+    if (s.type === 'speak') box.append(field('要唸的句子', withListen(txt(s.text, set('text')))), field('示範錄音檔（選填）', txt(s.audio, set('audio'), { placeholder: 'audio/xx.mp3' })));
     if (s.type === 'hotspot') {
       box.append(field('要找到的物件或熱點', multi(objOpts(E), s.targets, set('targets'))),
         field('完成條件', sel([['all', '全部都找到'], ['any', '找到其中一個']], s.mode || 'all', set('mode'))),

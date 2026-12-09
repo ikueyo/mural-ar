@@ -255,7 +255,7 @@ export const STEPS = {
   order(s, body, ctx) {
     const items = (s.items || []).map((v, i) => ({ v, i }));
     let pool = shuffle(items), placed = [];
-    if (pool.length > 1 && pool.every((x, k) => x.i === k)) pool.reverse();
+    if (pool.length > 1 && pool.every((x, k) => x.v === items[k].v)) pool.reverse();
     const label = (x) => (s.objects ? (ctx.proj.objById[x.v]?.label?.en || ctx.proj.objById[x.v]?.label?.zh || x.v) : x.v);
     const chip = (x, where) => {
       const b = document.createElement('button'); b.className = 'chip order-chip';
@@ -280,10 +280,10 @@ export const STEPS = {
     };
     const check = () => {
       if (placed.length < items.length) return;
-      if (placed.every((x, k) => x.i === k)) { feedback(body, true, s); good(ctx); body.querySelectorAll('.chip').forEach((b) => (b.disabled = true)); ctx.complete(); }
+      if (placed.every((x, k) => x.v === items[k].v)) { feedback(body, true, s); good(ctx); body.querySelectorAll('.chip').forEach((b) => (b.disabled = true)); ctx.complete(); }
       else {
         oops(ctx); feedback(body, false, s);
-        body.querySelectorAll('.slot').forEach((d, k) => d.classList.toggle('bad', placed[k]?.i !== k));
+        body.querySelectorAll('.slot').forEach((d, k) => d.classList.toggle('bad', placed[k]?.v !== items[k].v));
       }
     };
     draw();

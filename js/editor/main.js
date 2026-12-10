@@ -27,7 +27,7 @@ E.device = DEVICES[localStorage.getItem('mq-device')] ? localStorage.getItem('mq
 // ---------- 小工具 ----------
 function toast(t, ms = 2400) { const el = $('#toast'); el.textContent = t; el.classList.add('on'); clearTimeout(toast._t); toast._t = setTimeout(() => el.classList.remove('on'), ms); }
 E.toast = toast;
-function status(t, dirty) { const s = $('#status'); s.textContent = t; s.classList.toggle('dirty', !!dirty); }
+function status(t, dirty) { const s = $('#status'); s.textContent = t; s.classList.toggle('dirty', !!dirty); document.body.classList.toggle('unsaved', !!dirty); }
 const slug = (s) => (s.normalize('NFKD').replace(/[^\w-]+/g, '_').replace(/^_+|_+$/g, '').toLowerCase() || 'obj');
 function uniqueId(base, taken) { let id = base, n = 2; while (taken.has(id)) id = `${base}_${n++}`; return id; }
 const extOf = (name) => (name.match(/\.(\w+)$/)?.[1] || 'png').toLowerCase();
@@ -261,6 +261,7 @@ async function save() {
   } catch (e) { if (e.name !== 'AbortError') toast('儲存失敗：' + e.message); }
 }
 $('#bSave').onclick = save;
+$('#bSave2').onclick = save;   // 右下角浮動的儲存鈕（有未儲存的修改時才出現）
 $('#bCheck').onclick = () => { if (!E.proj) return toast('先開啟或建立專案'); select({ type: 'check' }); };
 $('#bRedo').onclick = () => redo();
 

@@ -120,7 +120,7 @@ export async function createModelView(url, cfg = {}) {
         else { rx += 0.03 * Math.sin(t * 8); rz += 0.02 * Math.sin(t * 4); }
         break;
       case 'wave':
-        if (rigged) { busy[S] = en; arm(S, 1.15 * en, 0.3 * en, (0.45 + 0.4 * Math.sin(k * Math.PI * 6)) * en); B.head[2] -= sgn(S) * 0.12 * en; rz -= side * 0.04 * en; py += 0.02 * e; }
+        if (rigged) { busy[S] = en; arm(S, 0.75 * en, 0.3 * en, (0.95 + 0.35 * Math.sin(k * Math.PI * 6)) * Math.sqrt(en)); B.head[2] -= sgn(S) * 0.12 * en; rz -= side * 0.04 * en; py += 0.02 * e; }
         else { rz += 0.14 * Math.sin(k * Math.PI * 4) * e; py += 0.03 * e; }
         break;
       case 'point':
@@ -133,7 +133,7 @@ export async function createModelView(url, cfg = {}) {
         // 雙手舉成 V 字、手肘往上彎、上下揮拳（不要直直舉過頭，肩膀會折到）
         if (rigged) {
           busy.L = busy.R = en; const pump = 0.12 * Math.sin(k * Math.PI * 8) * en;
-          arm('L', (1.05 * en) + pump, 0.3 * en, 0.55 * en); arm('R', (1.05 * en) - pump, 0.3 * en, 0.55 * en);
+          arm('L', (0.6 * en) + pump, 0.3 * en, 1.2 * Math.sqrt(en)); arm('R', (0.6 * en) - pump, 0.3 * en, 1.2 * Math.sqrt(en));
           B.head[0] -= 0.1 * en;
         }
         break;
@@ -147,7 +147,7 @@ export async function createModelView(url, cfg = {}) {
         break;
       case 'spin':                                                   // 跳出／飛回時轉一圈
         ry += (1 - Math.pow(1 - k, 3)) * Math.PI * 2;
-        if (rigged) { busy.L = busy.R = e; arm('L', 0.6 * e); arm('R', 0.6 * e); B.leg_L[0] += 0.25 * e; B.leg_R[0] -= 0.25 * e; }
+        if (rigged) { arm('L', 0.2 * e, 0.15 * e, 0.4 * e); arm('R', 0.2 * e, 0.15 * e, 0.4 * e); B.leg_L[0] += 0.25 * e; B.leg_R[0] -= 0.25 * e; }
         break;
       case 'jump': {                                                 // 跳躍：蹲下蓄力 → 起跳舉手 → 落地壓扁 → 站好
         const crouch = k < 0.22 ? Math.sin((k / 0.22) * Math.PI / 2) : k < 0.3 ? 1 - (k - 0.22) / 0.08 : 0;
@@ -157,7 +157,7 @@ export async function createModelView(url, cfg = {}) {
         rx += 0.08 * crouch - 0.06 * air;
         if (rigged) {
           busy.L = busy.R = Math.max(crouch, air, land);
-          arm('L', -0.2 * crouch + 1.1 * air, -0.4 * crouch + 0.3 * air, 0.5 * air); arm('R', -0.2 * crouch + 1.1 * air, -0.4 * crouch + 0.3 * air, 0.5 * air);
+          arm('L', -0.2 * crouch + 0.6 * air, -0.4 * crouch + 0.3 * air, 1.1 * Math.sqrt(air)); arm('R', -0.2 * crouch + 0.6 * air, -0.4 * crouch + 0.3 * air, 1.1 * Math.sqrt(air));
           B.leg_L[0] += 0.3 * air; B.leg_R[0] -= 0.15 * air; B.spine[0] += 0.12 * crouch - 0.08 * air; B.head[0] += 0.1 * crouch - 0.12 * air;
         }
         break;
@@ -167,7 +167,7 @@ export async function createModelView(url, cfg = {}) {
         sy -= 0.12 * land; sxz += 0.08 * land; rx -= 0.1 * fe;
         if (rigged) {
           busy.L = busy.R = Math.max(fe, land);
-          arm('L', 1.0 * fe + 0.3 * land, 0.25 * fe, 0.35 + 0.25 * Math.sin(t * 22) * fe); arm('R', 1.0 * fe + 0.3 * land, 0.25 * fe, 0.35 + 0.25 * Math.sin(t * 22 + 1.3) * fe);
+          arm('L', 0.55 * fe + 0.15 * land, 0.25 * fe, (1.0 + 0.3 * Math.sin(t * 22)) * Math.sqrt(fe)); arm('R', 0.55 * fe + 0.15 * land, 0.25 * fe, (1.0 + 0.3 * Math.sin(t * 22 + 1.3)) * Math.sqrt(fe));
           B.leg_L[0] += 0.35 * Math.sin(t * 18) * fe; B.leg_R[0] -= 0.35 * Math.sin(t * 18) * fe;
           B.head[0] -= 0.18 * fe; B.spine[0] += 0.1 * land;
         }

@@ -8,6 +8,7 @@ import { ruleEditor, ruleSummary, stepEditor, STEP_TYPES, dispName, ruleTitle, w
 import { checkProject } from './check.js';
 import { MOTIONS, GUIDE_DEFAULTS, Guide } from '../guide.js';
 import { alignDialog, rebaseProject } from './align.js';
+import { VOICES, ttsCfg, applyLexicon, ttsPath, loadTTS, synth, audioSlots } from './tts.js';
 
 // 螢幕比例：測試模式與「🐱 開啟3D模型」預覽共用（尺寸是瀏覽器裡的 CSS 像素）
 const DEVICES = {
@@ -48,6 +49,40 @@ function putFile(path, blob) {
 E.putFile = (path, blob) => putFile(path, blob);
 E.url = (path) => url(path);
 E.pickFile = (accept, multiple) => pickFile(accept, multiple);
+
+// ---------- 使用kokoro生成語音 ----------
+// 第一次會下載語音模型（約 90MB），進度顯示在畫面中間
+function ttsProgress() {
+  const show = loadProgress(); let shown = false;
+  return {
+    onProgress: (p) => {
+      if (p.status !== 'progress' || !p.total || p.total < 2e6) return;   // 只顯示大檔案（模型）的下載進度
+      shown = true; show(`第一次使用，下載語音模型中…（${Math.round(p.loaded / 1e6)} / ${Math.round(p.total / 1e6)} MB）`, p.loaded / p.total);
+    },
+    done: () => { if (shown) show(null); else document.querySelector('#loadBox')?.remove(); },
+  };
+}
+// 產生一句：回傳存進專案的路徑（audio/tts-xxxx.mp3）
+E.ttsMake = async (text, role = 'other', { quiet = false } = {}) => {
+  const c = ttsCfg(E.proj), voice = role === 'guide' ? c.guideVoice : c.voice, speed = Number(role === 'guide' ? c.guideSpeed : c.speed) || 1;
+  if (/\{[^}]*\}/.test(text)) { if (!quiet) alert('這句有 {變數}，每次唸的內容不一樣，不能事先產生語音。\n播放時會用 iPad 的電腦語音唸。'); return null; }
+  const said = applyLexicon(text, c.lexicon);
+  if (!said) { if (!quiet) toast('沒有英文可以唸'); return null; }
+  const path = ttsPath(said, voice, speed);
+  if (E.files.has(path)) return path;                      // 同一句已經產生過
+  const prog = ttsProgress();
+  if (!quiet) status('使用kokoro生成語音中…', true);
+  try {
+    const blob = await synth(said, voice, speed, prog.onProgress);
+    putFile(path, blob);
+    if (!quiet) { status('已產生語音，記得存檔', true); toast('🤖 已產生語音：' + path.replace('audio/', '')); }
+    return path;
+  } catch (e) {
+    alert('產生語音失敗：' + e.message + '\n\n第一次使用需要網路（下載語音模型）。請確認網路後再試一次。');
+    status('產生語音失敗', true);
+    return null;
+  } finally { prog.done(); }
+};
 
 // ---------- 存檔格式 ----------
 const OBJ_KEYS = ['id', 'label', 'kind', 'image', 'x', 'y', 'w', 'h', 'visible', 'locked', 'idle', 'costumes', 'anim', 'button', 'shape', 'look'];
@@ -933,9 +968,62 @@ function renderGuideProps(P) {
     h('h4', {}, '進入壁畫時打招呼（選填）'),
     field('英文', withListen(txt(g.greet.text, (v) => { g.greet.text = v; changed(); }, { placeholder: "Hi! I'm Station Master Mikan." }))),
     field('中文字幕', txt(g.greet.zh, (v) => { g.greet.zh = v; changed(); }, { placeholder: '嗨！我是貓站長。' })),
-    field('錄音檔（選填，有就不用電腦語音）', audioIn(E, g.greet.audio, (v) => { g.greet.audio = v; changed(); })),
+    field('錄音檔（選填，有就不用電腦語音）', audioIn(E, g.greet.audio, (v) => { g.greet.audio = v; changed(); }, { text: () => g.greet.text, role: 'guide' })),
     field('打招呼的動作', sel(Object.entries(MOTIONS), g.greet.motion || 'wave', (v) => { g.greet.motion = v; changed(); })),
     h('div', { class: 'note' }, '學生點導覽角色時：如果「規則」裡有設定點它要做什麼，就照規則；沒有的話，它會唸出這一步的「提示」；在地圖上則提醒下一關。關卡步驟裡按「💡 提示」時，它也會出來說。'));
+
+  // 使用kokoro生成語音：聲音設定＋一次產生全部
+  const tc = () => { E.proj.tts = { ...ttsCfg(E.proj), ...(E.proj.tts || {}) }; return E.proj.tts; };
+  const setT = (k) => (v) => { tc()[k] = v; changed({ markers: false }); };
+  const voiceSel = (k) => sel(VOICES, ttsCfg(E.proj)[k], setT(k));
+  const speedSel = (k) => sel([['0.8', '慢'], ['0.9', '稍慢'], ['1', '正常'], ['1.1', '稍快']], String(ttsCfg(E.proj)[k]), (v) => setT(k)(Number(v)));
+  const sample = async (role, text) => {
+    const c = ttsCfg(E.proj), voice = role === 'guide' ? c.guideVoice : c.voice, speed = Number(role === 'guide' ? c.guideSpeed : c.speed) || 1;
+    const prog = ttsProgress(); status('使用kokoro生成語音中…', true);
+    try { const b = await synth(applyLexicon(text, c.lexicon), voice, speed, prog.onProgress); new Audio(URL.createObjectURL(b)).play(); status('試聽中', E.dirty.size > 0); }
+    catch (e) { alert('產生語音失敗：' + e.message + '\n\n第一次使用需要網路（下載語音模型）。'); }
+    finally { prog.done(); }
+  };
+  const ttsBox = h('div', { class: 'sec tts-sec' });
+  const missing = () => audioSlots(E.proj).filter((x) => !x.audio);
+  const countLine = h('p', { class: 'muted' });
+  const recount = () => { const all = audioSlots(E.proj), m = all.filter((x) => !x.audio).length; countLine.textContent = `專案裡有 ${all.length} 句英文，其中 ${m} 句還沒有語音檔（沒有語音檔的會用 iPad 的電腦語音）。`; };
+  recount();
+  ttsBox.append(h('h4', {}, '使用kokoro生成語音'),
+    h('p', { class: 'muted' }, '把打好的英文變成 mp3，存進專案的 audio 資料夾，學生的 iPad 沒網路也能播。每個錄音欄位旁的 🤖 可以單句產生。第一次使用要連網下載語音模型（約 90MB），之後不用再下載。'),
+    row(field('貓站長的聲音', voiceSel('guideVoice')), field('語速', speedSel('guideSpeed')),
+      btn('▶ 試聽', () => sample('guide', "Hi! I'm Mikan, the station master. Let's go!"), 'small')),
+    row(field('其他角色／旁白的聲音', voiceSel('voice')), field('語速', speedSel('speed')),
+      btn('▶ 試聽', () => sample('other', 'We can get there by light rail.'), 'small')),
+    field('唸法對照（選填，每行「原文 = 唸法」，只改變唸法、不改畫面上的字）',
+      area(ttsCfg(E.proj).lexicon, setT('lexicon'), { rows: 3, placeholder: 'Shoushan = Show shan\nPier-2 = Pier two\nMikan = Me-kahn' })),
+    countLine,
+    row(btn('🤖 全部生成（只補還沒有語音檔的句子）', async (ev) => {
+      const todo = missing();
+      if (!todo.length) return toast('每一句都已經有語音檔了');
+      if (!confirm(`要產生 ${todo.length} 句語音嗎？\n\n已經有錄音檔的句子不會動。產生完記得存檔。`)) return;
+      const b = ev.currentTarget; b.disabled = true;
+      let ok = 0;
+      try {
+        for (const [i, s] of todo.entries()) {
+          status(`使用kokoro生成語音中… ${i + 1}/${todo.length}：${s.where}`, true);
+          const path = await E.ttsMake(s.text, s.role, { quiet: true });
+          if (!path) break;
+          s.set(path); ok++;
+        }
+      } finally { b.disabled = false; }
+      changed({ markers: false }); recount();
+      toast(`🤖 已產生 ${ok} 句語音，記得存檔`); status(`已產生 ${ok} 句語音，記得存檔`, true);
+    }), btn('換聲音後重新產生全部 AI 語音', async (ev) => {
+      const ai = audioSlots(E.proj).filter((x) => /^audio\/tts-/.test(x.audio || ''));
+      if (!ai.length) return toast('目前沒有 AI 產生的語音');
+      if (!confirm(`要用目前的聲音設定，重新產生 ${ai.length} 句 AI 語音嗎？\n\n你自己放的錄音檔不會動。`)) return;
+      const b = ev.currentTarget; b.disabled = true; let ok = 0;
+      try { for (const [i, s] of ai.entries()) { status(`重新產生 ${i + 1}/${ai.length}`, true); const p = await E.ttsMake(s.text, s.role, { quiet: true }); if (!p) break; s.set(p); ok++; } }
+      finally { b.disabled = false; }
+      changed({ markers: false }); toast(`🤖 已重新產生 ${ok} 句，記得存檔`);
+    }, 'small')));
+  P.append(ttsBox);
 
   // 動作預覽：一個一個按，看站長怎麼動
   const mv = h('div', { class: 'sec motion-preview' });

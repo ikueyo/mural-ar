@@ -257,3 +257,17 @@ anims/…          ← 用到的去背動畫
 - 星星依這一關答錯次數：0 次 ★★★、1～2 次 ★★、3 次以上 ★（時間到也算答錯）。存在 `progress.stars`；挑戰模式存在 `progress.challenge`。
 - 每一關都拿到 ★★★（一般或挑戰都算），集章頁顯示 🎫 金色車票，第一次拿到時有特別的過關動畫。
 - 關卡加 `"challenge": { "enabled": true, "seconds": 10, "noZh": true, "noHint": true }`：過關後點地標可選「🔥 挑戰模式」。挑戰模式每題限時 `seconds` 秒、題目只留英文（`noZh`）、不給提示（`noHint`）、選項打亂；`listenTap` 秒數變 7 成並逐回合加速。
+
+## 使用kokoro生成語音（`tts`）
+
+編輯器「導覽」分頁可以把英文句子用 Kokoro（開源 AI 語音，在編輯器的瀏覽器裡執行）產生成 mp3，存成 `audio/tts-xxxxxxxx.mp3`，填進該句的 `audio`。學生端只是播放 mp3，離線也能用。
+
+```json
+"tts": { "guideVoice": "af_bella", "guideSpeed": 1, "voice": "af_heart", "speed": 0.9, "lexicon": "Shoushan = Show shan" }
+```
+
+- `guideVoice`／`guideSpeed`：貓站長說的話（打招呼、導覽角色說話、貓站長說話步驟、聽指令快點的回合）
+- `voice`／`speed`：其他（說英文動作、朗讀示範、聽力題）
+- `lexicon`：唸法對照，每行「原文 = 唸法」，只影響產生的語音
+- 含 `{變數}` 的句子不能事先產生，播放時用 iPad 的電腦語音
+

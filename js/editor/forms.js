@@ -22,7 +22,7 @@ export function ruleTitle(E, r) {
   return n;
 }
 // 錄音檔欄位：📁 選電腦上的錄音（複製到專案的 audio 資料夾）、▶ 播放；也可以直接打路徑
-export function audioIn(E, value, onChange, { cls = 'w-s' } = {}) {
+export function audioIn(E, value, onChange, { cls = 'w-s', text = null, role = 'other' } = {}) {
   const input = txt(value, (v) => onChange(v.trim() || undefined), { placeholder: '錄音檔（選填）', class: cls });
   const pick = btn('📁', async () => {
     const f = await E.pickFile('audio/*,.mp3,.m4a,.wav,.aac');
@@ -33,7 +33,16 @@ export function audioIn(E, value, onChange, { cls = 'w-s' } = {}) {
   pick.title = '選錄音檔（會複製到專案的 audio 資料夾，存檔時一起存）';
   const play = btn('▶', () => { if (input.value.trim()) new Audio(E.url(input.value.trim())).play().catch(() => alert('播放不了：找不到這個錄音檔，或格式不支援')); }, 'icon');
   play.title = '播放錄音';
-  return h('span', { class: 'audio-in' }, input, pick, play);
+  // 使用kokoro生成語音：把旁邊的英文句子變成 mp3（貓站長說的用站長的聲音）
+  const gen = text && btn('🤖', async () => {
+    const t = String(text() || '').trim();
+    if (!t) return alert('先在旁邊打好英文句子，再按 🤖 產生語音。');
+    gen.disabled = true;
+    try { const path = await E.ttsMake(t, role); if (path) { input.value = path; onChange(path); new Audio(E.url(path)).play().catch(() => {}); } }
+    finally { gen.disabled = false; }
+  }, 'icon');
+  if (gen) gen.title = '使用kokoro生成語音（' + (role === 'guide' ? '貓站長的聲音' : '其他角色／旁白的聲音') + '）';
+  return h('span', { class: 'audio-in' }, input, ...(gen ? [gen] : []), pick, play);
 }
 // 英文欄位旁的 🔊 試聽（用跟 iPad 一樣的語音唸一次）
 export function withListen(input) {
@@ -100,7 +109,7 @@ function actionFields(E, a, onChange, redraw) {
     case 'stopAnim': return [target((x) => x.anim?.image)];
     case 'costume': return [target((x) => x.costumes?.length), sel([['default', '原本的樣子'], ...(o?.costumes || []).map((c) => [c.name, c.name])], a.name || 'default', set('name'))];
     case 'reset': return [target()];
-    case 'say': return [withListen(txt(a.text, set('text'), { placeholder: 'English sentence（可用 {變數}）', class: 'w-m' })), audioIn(E, a.audio, set('audio'))];
+    case 'say': return [withListen(txt(a.text, set('text'), { placeholder: 'English sentence（可用 {變數}）', class: 'w-m' })), audioIn(E, a.audio, set('audio'), { text: () => a.text })];
     case 'sound': return [sel(Object.entries(SOUNDS), a.name || 'ding', set('name'))];
     case 'message': return [txt(a.text, set('text'), { placeholder: '要顯示的文字（可用 {變數} 插入數值）', class: 'w-m' })];
     case 'setVar': return [sel([['', '（選變數）'], ...varOpts(E)], a.var, set('var')), '＝', txt(a.value, set('value'), { class: 'w-s' })];
@@ -112,7 +121,7 @@ function actionFields(E, a, onChange, redraw) {
       txt(a.zh, set('zh'), { placeholder: '中文字幕（選填）', class: 'w-m' }),
       sel(Object.entries(MOTIONS), a.motion || 'talk', set('motion')),
       sel([['', '（不指東西）'], ...objOpts(E)], a.point, set('point'), { title: '說話時指著哪個物件（物件會發光）' }),
-      audioIn(E, a.audio, set('audio'))];
+      audioIn(E, a.audio, set('audio'), { text: () => a.text, role: 'guide' })];
     case 'guideIn': case 'guideOut': return [E.proj.guide?.object ? null : h('span', { class: 'muted' }, '（先到「導覽」分頁選導覽角色）')];
     default: return [];
   }
@@ -194,7 +203,7 @@ export function stepEditor(E, s, onChange) {
       const setL = (k) => (v) => { s.listen = { ...s.listen, [k]: v || undefined }; if (!s.listen.sound && !s.listen.text) delete s.listen; onChange(); };
       box.append(field('聽力題（選填）：先播聲音或唸一句英文，再作答', row(
         sel([['', '（不播音效）'], ...Object.entries(SOUNDS)], L.sound, setL('sound')),
-        withListen(txt(L.text, setL('text'), { placeholder: '或唸這句英文', class: 'w-m' })), audioIn(E, L.audio, setL('audio')))));
+        withListen(txt(L.text, setL('text'), { placeholder: '或唸這句英文', class: 'w-m' })), audioIn(E, L.audio, setL('audio'), { text: () => L.text }))));
     }
     if (s.type === 'wall') {
       box.prepend(field('回答方式', sel([['number', '輸入數字'], ['choice', '選項'], ['text', '輸入文字']], s.input || 'number', (v) => { s.input = v; onChange(); draw(); })));
@@ -223,14 +232,14 @@ export function stepEditor(E, s, onChange) {
           field('中文字幕（選填）', txt(l.zh, up('zh'))),
           row(field('動作', sel(Object.entries(MOTIONS), l.motion || 'talk', up('motion'))),
             field('指著哪個物件（選填）', sel([['', '（不指）'], ...objOpts(E)], l.point, up('point')))),
-          field('錄音檔（選填，沒有就用電腦語音）', audioIn(E, l.audio, up('audio')))));
+          field('錄音檔（選填，沒有就用電腦語音）', audioIn(E, l.audio, up('audio'), { text: () => l.text, role: 'guide' }))));
       });
       box.append(field('站長依序說這幾句（說完學生才能按「下一步」）', list),
         row(btn('＋ 一句', () => { s.lines.push({ text: '', zh: '', motion: 'talk' }); onChange(); draw(); }, 'add'),
           btn('▶ 試聽這幾句', () => E.tryRun(s.lines.filter((l) => l.text || l.zh).map((l) => ({ do: 'guideSay', ...l }))), 'small')),
         h('p', { class: 'muted' }, '站長會 3D 跳出來說話；在「站長回到壁畫裡」的關卡，說完、進下一步時會自動回去。上面的「題目／說明」可留空。'));
     }
-    if (s.type === 'speak') box.append(field('要唸的句子', withListen(txt(s.text, set('text')))), field('示範錄音檔（選填）', audioIn(E, s.audio, set('audio'))));
+    if (s.type === 'speak') box.append(field('要唸的句子', withListen(txt(s.text, set('text')))), field('示範錄音檔（選填）', audioIn(E, s.audio, set('audio'), { text: () => s.text })));
     if (s.type === 'hotspot') {
       box.append(field('要找到的物件或熱點', multi(objOpts(E), s.targets, set('targets'))),
         field('完成條件', sel([['all', '全部都找到'], ['any', '找到其中一個']], s.mode || 'all', set('mode'))),
@@ -268,7 +277,7 @@ export function stepEditor(E, s, onChange) {
         withListen(txt(r.text, (v) => { r.text = v; onChange(); }, { placeholder: s.mode === 'simon' ? (r.trap ? 'Tap the bus!（陷阱：沒說 Mikan says）' : 'Mikan says, tap the bus!') : 'Tap the red bus!', class: 'w-m' })),
         r.trap ? h('span', { class: 'muted' }, '（陷阱回合：不要點任何東西）') : sel([['', '（要點哪個）'], ...objOpts(E)], r.target, (v) => { r.target = v; onChange(); }),
         s.mode === 'simon' ? chk(r.trap, (v) => { r.trap = v || undefined; onChange(); draw(); }, ' 陷阱') : null,
-        audioIn(E, r.audio, (v) => { r.audio = v; onChange(); }),
+        audioIn(E, r.audio, (v) => { r.audio = v; onChange(); }, { text: () => r.text, role: 'guide' }),
         btn('✕', () => { s.rounds.splice(i, 1); onChange(); draw(); }, 'icon'))));
       list.append(btn('＋ 回合', () => { s.rounds.push({ text: '', target: '' }); onChange(); draw(); }, 'add'));
       box.append(field('回合（貓站長唸一句，學生在時間內點對）', list),

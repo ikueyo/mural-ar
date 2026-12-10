@@ -19,6 +19,12 @@ self.addEventListener('activate', (e) => {
 });
 
 const CODE = /\.(html|js|css|json|webmanifest)$|\/$/;
+// 3D 模型也先問伺服器：換了模型（同檔名）才不會一直用快取裡的舊版；沒改過時伺服器只回 304，很快
+const FRESH = /\.(glb|gltf)$/;
+// 編輯器（含測試模式）一律拿最新檔案，不用任務包快取
+async function fromEditor(e) {
+  try { const c = e.clientId && await self.clients.get(e.clientId); return !!c && /editor\.html/.test(new URL(c.url).pathname); } catch { return false; }
+}
 
 self.addEventListener('fetch', (e) => {
   const req = e.request;
@@ -26,12 +32,15 @@ self.addEventListener('fetch', (e) => {
   e.respondWith((async () => {
     const cache = await caches.open(CACHE);
     const cached = await cache.match(req, { ignoreSearch: true });
-    const wantFresh = req.cache === 'no-cache' || req.cache === 'reload';
-    if (cached && !wantFresh && !CODE.test(new URL(req.url).pathname)) return cached;
+    const path = new URL(req.url).pathname;
+    const editor = await fromEditor(e);
+    const wantFresh = editor || req.cache === 'no-cache' || req.cache === 'reload';
+    if (cached && !wantFresh && !CODE.test(path) && !FRESH.test(path)) return cached;
     try {
       const ctrl = new AbortController();
-      const timer = setTimeout(() => ctrl.abort(), wantFresh ? 15000 : 3000);
-      const res = await fetch(req, { signal: ctrl.signal });
+      const timer = setTimeout(() => ctrl.abort(), wantFresh ? 15000 : FRESH.test(path) ? 6000 : 3000);
+      // no-cache：帶 ETag 去問伺服器，瀏覽器自己的 HTTP 快取（Firebase 預設 1 小時）也不會擋住新版
+      const res = await fetch(req, { signal: ctrl.signal, cache: CODE.test(path) || FRESH.test(path) || wantFresh ? 'no-cache' : 'default' });
       clearTimeout(timer);
       if (res.ok && cached) cache.put(req, res.clone());   // 只更新任務包裡已有的檔案
       return res;

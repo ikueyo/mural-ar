@@ -10,9 +10,10 @@ export const EVENTS = {
   varChange: '變數改變時',
   right: '答對時',
   wrong: '答錯時',
+  levelDone: '過關時',
 };
 export const OPS = { '==': '等於', '!=': '不等於', '>': '大於', '>=': '大於等於', '<': '小於', '<=': '小於等於' };
-export const COND_KINDS = { var: '變數', visible: '物件顯示狀態', taps: '物件被點次數', costume: '物件目前造型' };
+export const COND_KINDS = { var: '變數', visible: '物件顯示狀態', taps: '物件被點次數', costume: '物件目前造型', stars: '這次過關的星星', levelsDone: '已完成的關卡數' };
 export const ACTIONS = {
   move: '移動到', moveBy: '往某方向移動', path: '沿路徑移動',
   hide: '消失', show: '出現', toggle: '切換顯示', effect: '特效動作', anim: '播放去背動畫', stopAnim: '停止去背動畫',
@@ -69,6 +70,8 @@ export class Runtime {
       if (c.kind === 'visible') return !!o && (o.visible !== false) === (c.value !== false && c.value !== 'false');
       if (c.kind === 'taps') return compare(this.taps[c.target] || 0, c.op || '>=', c.value);
       if (c.kind === 'costume') return !!o && (o.costume || 'default') === c.value;
+      if (c.kind === 'stars') return compare(this.facts?.stars ?? 0, c.op || '>=', c.value);
+      if (c.kind === 'levelsDone') return compare(this.facts?.levelsDone ?? 0, c.op || '>=', c.value);
       return true;
     });
   }

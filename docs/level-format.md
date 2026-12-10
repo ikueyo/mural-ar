@@ -86,6 +86,7 @@ projects/boai/
 | `tap` | 點了某個物件或按鈕（`target` 填物件代號） |
 | `enter` | 進入壁畫時 |
 | `levelStart` | 開始某一關時（`target` 填關卡代號） |
+| `levelDone` | 過關時：蓋完章、回到壁畫後（`target` 填關卡代號，空白＝任何關卡）。可搭配條件 `stars`（這次過關的星星）、`levelsDone`（已完成的關卡數） |
 | `stepStart` | 這一步開始時（只用在步驟的規則裡） |
 | `varChange` | 某個變數改變時（`target` 填變數名稱） |
 

@@ -57,6 +57,8 @@ export function condEditor(E, list, onChange) {
       const parts = [sel(Object.entries(COND_KINDS), c.kind, (v) => { list[i] = { kind: v }; onChange(); draw(); }, { class: 'w-kind' })];
       if (c.kind === 'var') parts.push(sel([['', '（選變數）'], ...varOpts(E)], c.var, set('var')), sel(Object.entries(OPS), c.op || '==', set('op')), txt(c.value, set('value'), { placeholder: '值', class: 'w-s' }));
       if (c.kind === 'visible') parts.push(sel([['', '（選物件）'], ...objOpts(E)], c.target, set('target')), sel([['true', '顯示中'], ['false', '隱藏中']], String(c.value ?? true), (v) => { c.value = v === 'true'; onChange(); }));
+      if (c.kind === 'stars') parts.push(sel(Object.entries(OPS), c.op || '>=', set('op')), num(c.value, set('value'), { class: 'w-s' }), '顆（只在「過關時」有意義）');
+      if (c.kind === 'levelsDone') parts.push(sel(Object.entries(OPS), c.op || '>=', set('op')), num(c.value, set('value'), { class: 'w-s' }), '關');
       if (c.kind === 'taps') parts.push(sel([['', '（選物件）'], ...objOpts(E)], c.target, set('target')), sel(Object.entries(OPS), c.op || '>=', set('op')), num(c.value, set('value'), { class: 'w-s' }), '次');
       if (c.kind === 'costume') {
         const o = E.proj.objById[c.target];
@@ -146,6 +148,7 @@ export function ruleEditor(E, rule, onChange, onDelete) {
     let targetSel = null;
     if (w.event === 'tap') targetSel = sel([['', '（選物件／按鈕）'], ...objOpts(E)], w.target, (v) => { w.target = v; onChange(); });
     if (w.event === 'levelStart') targetSel = sel([['', '（選關卡）'], ...levelOpts(E)], w.target, (v) => { w.target = v; onChange(); });
+    if (w.event === 'levelDone') targetSel = sel([['', '（任何關卡）'], ...levelOpts(E)], w.target, (v) => { w.target = v; onChange(); }, { title: '蓋完章、回到壁畫後觸發；可加條件「這次過關的星星」說不同的話' });
     if (w.event === 'right' || w.event === 'wrong') targetSel = sel([['', '（任何關卡）'], ...levelOpts(E)], w.target, (v) => { w.target = v; onChange(); }, { title: '只在這一關答對／答錯時；要限定某一步，請把規則加在那一步的「這一步的規則」' });
     if (w.event === 'varChange') targetSel = sel([['', '（選變數）'], ...varOpts(E)], w.target, (v) => { w.target = v; onChange(); });
     box.append(
@@ -160,7 +163,7 @@ export function ruleEditor(E, rule, onChange, onDelete) {
 }
 export function ruleSummary(E, r) {
   const w = r.when || {};
-  const t = w.event === 'tap' ? objName(E, E.proj.objById[w.target] || { id: w.target || '?' }) : w.event === 'levelStart' || w.event === 'right' || w.event === 'wrong' ? (w.target ? E.proj.levelById[w.target]?.title?.zh || '?' : '') : (w.target || '');
+  const t = w.event === 'tap' ? objName(E, E.proj.objById[w.target] || { id: w.target || '?' }) : w.event === 'levelStart' || w.event === 'levelDone' || w.event === 'right' || w.event === 'wrong' ? (w.target ? E.proj.levelById[w.target]?.title?.zh || '?' : '') : (w.target || '');
   return `當 ${EVENTS[w.event] || w.event}${t ? '「' + t + '」' : ''}${r.if?.length ? `，如果 ${r.if.length} 個條件` : ''}，就做 ${r.do?.length || 0} 個動作`;
 }
 

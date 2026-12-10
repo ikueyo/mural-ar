@@ -390,7 +390,12 @@ async function finishLevel() {
   $('#stampWord').textContent = gold ? '🎫 金色車票！' : lv.reward?.word ? `🎁 ${lv.reward.word}` : '';
   $('#stampFx').classList.toggle('gold', gold);
   $('#stampFx').classList.remove('hidden'); sfx.stamp(); if (n === 3 || gold) confetti(gold ? 80 : 40);
-  setTimeout(() => { $('#stampFx').classList.add('hidden'); closeLevel(); }, gold ? 3400 : 2400);
+  setTimeout(() => {
+    $('#stampFx').classList.add('hidden'); closeLevel();
+    // 「過關時」規則：可用條件「這次過關的星星」「已完成的關卡數」說不同的話
+    state.rt.facts = { stars: n, levelsDone: state.proj.levels.filter((l) => state.progress.levels[l.id]).length };
+    state.rt.dispatch('levelDone', lv.id);
+  }, gold ? 3400 : 2400);
 }
 function closeLevel() {
   state.ctx?.cleanup?.(); state.ctx = null; state.level = null; state.challenge = false; state.rt.setStepRules([]);

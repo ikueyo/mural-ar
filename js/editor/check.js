@@ -16,7 +16,7 @@ export function checkProject(p, name) {
   const checkRule = (r, where, go) => {
     const w = r.when || {};
     if (w.event === 'tap' && !w.target) add('error', where, '「當點擊」還沒選要點的物件', go);
-    if ((w.event === 'right' || w.event === 'wrong' || w.event === 'levelStart') && w.target && !p.levelById[w.target]) add('error', where, '限定的關卡已經被刪除', go);
+    if ((w.event === 'right' || w.event === 'wrong' || w.event === 'levelStart' || w.event === 'levelDone') && w.target && !p.levelById[w.target]) add('error', where, '限定的關卡已經被刪除', go);
     else if (w.target && !obj(w.target)) add('error', where, `要點的物件已經被刪除（${w.target}）`, go);
     for (const c of r.if || []) {
       if (c.target && !obj(c.target)) add('error', where, `條件裡的物件已經被刪除（${c.target}）`, go);

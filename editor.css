@@ -219,3 +219,10 @@ body.unsaved:has(.emain.testing) .float-save { display: none; }
 body.unsaved #props { padding-bottom: 64px; }   /* 右下角的儲存鈕不要蓋到面板最下面的按鈕 */
 .tts-sec .row { align-items: flex-end; flex-wrap: wrap; }
 .tts-sec select { max-width: 260px; }
+
+/* 規則動作裡的句子：英文、中文字幕各自一整行，才看得到內容 */
+.act > .full { flex: 1 1 100%; display: flex; min-width: 0; }
+.act > .full > .with-listen, .act > .full > input { flex: 1 1 auto; min-width: 0; width: 100%; }
+.act > .full > .with-listen > input { flex: 1 1 auto; min-width: 0; }
+/* 錄音檔欄位：看得到檔名 */
+.audio-in input.w-file { width: 170px; min-width: 120px; }

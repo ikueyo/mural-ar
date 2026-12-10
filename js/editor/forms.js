@@ -22,7 +22,7 @@ export function ruleTitle(E, r) {
   return n;
 }
 // 錄音檔欄位：📁 選電腦上的錄音（複製到專案的 audio 資料夾）、▶ 播放；也可以直接打路徑
-export function audioIn(E, value, onChange, { cls = 'w-s', text = null, role = 'other' } = {}) {
+export function audioIn(E, value, onChange, { cls = 'w-file', text = null, role = 'other' } = {}) {
   const input = txt(value, (v) => onChange(v.trim() || undefined), { placeholder: '錄音檔（選填）', class: cls });
   const pick = btn('📁', async () => {
     const f = await E.pickFile('audio/*,.mp3,.m4a,.wav,.aac');
@@ -109,7 +109,7 @@ function actionFields(E, a, onChange, redraw) {
     case 'stopAnim': return [target((x) => x.anim?.image)];
     case 'costume': return [target((x) => x.costumes?.length), sel([['default', '原本的樣子'], ...(o?.costumes || []).map((c) => [c.name, c.name])], a.name || 'default', set('name'))];
     case 'reset': return [target()];
-    case 'say': return [withListen(txt(a.text, set('text'), { placeholder: 'English sentence（可用 {變數}）', class: 'w-m' })), audioIn(E, a.audio, set('audio'), { text: () => a.text })];
+    case 'say': return [h('span', { class: 'full' }, withListen(txt(a.text, set('text'), { placeholder: 'English sentence（可用 {變數}）', class: 'w-m' }))), audioIn(E, a.audio, set('audio'), { text: () => a.text, cls: 'w-file' })];
     case 'sound': return [sel(Object.entries(SOUNDS), a.name || 'ding', set('name'))];
     case 'message': return [txt(a.text, set('text'), { placeholder: '要顯示的文字（可用 {變數} 插入數值）', class: 'w-m' })];
     case 'setVar': return [sel([['', '（選變數）'], ...varOpts(E)], a.var, set('var')), '＝', txt(a.value, set('value'), { class: 'w-s' })];
@@ -117,11 +117,11 @@ function actionFields(E, a, onChange, redraw) {
     case 'wait': return [...ms('秒', 1)];
     case 'guideSay': return [
       E.proj.guide?.object ? null : h('span', { class: 'muted' }, '（先到「導覽」分頁選導覽角色）'),
-      withListen(txt(a.text, set('text'), { placeholder: 'English（會唸出來，可用 {變數}）', class: 'w-m' })),
-      txt(a.zh, set('zh'), { placeholder: '中文字幕（選填）', class: 'w-m' }),
+      h('span', { class: 'full' }, withListen(txt(a.text, set('text'), { placeholder: 'English（會唸出來，可用 {變數}）', class: 'w-m' }))),
+      h('span', { class: 'full' }, txt(a.zh, set('zh'), { placeholder: '中文字幕（選填）', class: 'w-m' })),
       sel(Object.entries(MOTIONS), a.motion || 'talk', set('motion')),
       sel([['', '（不指東西）'], ...objOpts(E)], a.point, set('point'), { title: '說話時指著哪個物件（物件會發光）' }),
-      audioIn(E, a.audio, set('audio'), { text: () => a.text, role: 'guide' })];
+      audioIn(E, a.audio, set('audio'), { text: () => a.text, role: 'guide', cls: 'w-file' })];
     case 'guideIn': case 'guideOut': return [E.proj.guide?.object ? null : h('span', { class: 'muted' }, '（先到「導覽」分頁選導覽角色）')];
     default: return [];
   }

@@ -171,7 +171,7 @@ export function ruleSummary(E, r) {
 export const STEP_TYPES = {
   explore: '點點看', choice: '單選題', wall: '到牆前觀察', drag: '拖拉配對', speak: '朗讀錄音',
   hotspot: '找出熱點', order: '排序', fill: '填空', memory: '記憶翻牌', photo: '拍照任務', scan: '掃描解鎖',
-  listenTap: '聽指令快點',
+  listenTap: '聽指令快點', guide: '貓站長說話',
   custom: '自訂（規則＋判斷式）',
 };
 // 可以設定「限時」的步驟類型（跟學生端 app.js 的 TIMED 一致）
@@ -209,6 +209,26 @@ export function stepEditor(E, s, onChange) {
         btn('✕', () => { s.pairs.splice(i, 1); onChange(); draw(); }, 'icon'))));
       list.append(btn('＋ 配對', () => { s.pairs.push(['', '']); onChange(); draw(); }, 'add'));
       box.append(field('把單字拖到物件上', list));
+    }
+    if (s.type === 'guide') {
+      s.lines = s.lines || [];
+      const list = h('div', { class: 'gs-ed' });
+      s.lines.forEach((l, i) => {
+        const up = (k) => (v) => { l[k] = v; onChange(); };
+        list.append(h('div', { class: 'round' },
+          h('div', { class: 'round-head' }, h('b', {}, `第 ${i + 1} 句`),
+            i > 0 ? btn('↑', () => { [s.lines[i - 1], s.lines[i]] = [s.lines[i], s.lines[i - 1]]; onChange(); draw(); }, 'small') : null,
+            btn('✕', () => { s.lines.splice(i, 1); onChange(); draw(); }, 'small danger')),
+          field('英文', withListen(txt(l.text, up('text'), { placeholder: 'Welcome to the MRT station!' }))),
+          field('中文字幕（選填）', txt(l.zh, up('zh'))),
+          row(field('動作', sel(Object.entries(MOTIONS), l.motion || 'talk', up('motion'))),
+            field('指著哪個物件（選填）', sel([['', '（不指）'], ...objOpts(E)], l.point, up('point')))),
+          field('錄音檔（選填，沒有就用電腦語音）', audioIn(E, l.audio, up('audio')))));
+      });
+      box.append(field('站長依序說這幾句（說完學生才能按「下一步」）', list),
+        row(btn('＋ 一句', () => { s.lines.push({ text: '', zh: '', motion: 'talk' }); onChange(); draw(); }, 'add'),
+          btn('▶ 試聽這幾句', () => E.tryRun(s.lines.filter((l) => l.text || l.zh).map((l) => ({ do: 'guideSay', ...l }))), 'small')),
+        h('p', { class: 'muted' }, '站長會 3D 跳出來說話；在「站長回到壁畫裡」的關卡，說完、進下一步時會自動回去。上面的「題目／說明」可留空。'));
     }
     if (s.type === 'speak') box.append(field('要唸的句子', withListen(txt(s.text, set('text')))), field('示範錄音檔（選填）', audioIn(E, s.audio, set('audio'))));
     if (s.type === 'hotspot') {

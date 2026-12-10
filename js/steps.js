@@ -371,6 +371,35 @@ export const STEPS = {
     };
   },
 
+  // 貓站長說話：站長（3D）跳出來，依序說完這幾句，說完才能按「下一步」
+  // 這一關設定成「站長回到壁畫裡」時，離開這一步會自動回去
+  guide(s, body, ctx) {
+    const lines = (s.lines || []).filter((l) => l.text || l.zh);
+    body.innerHTML = (s.prompt ? prompt(s, '🐱 ') : '') +
+      `<ol class="gs-lines">${lines.map((l) => `<li><b>${esc(fmt(l.text || ''))}</b>${l.zh ? `<span>${esc(fmt(l.zh))}</span>` : ''}</li>`).join('')}</ol>
+       <button class="btn small gs-replay hidden">🔁 再聽一次</button>`;
+    const g = ctx.guide, items = [...body.querySelectorAll('.gs-lines li')], replay = body.querySelector('.gs-replay');
+    if (!g?.ok || !lines.length) { items.forEach((li) => li.classList.add('said')); ctx.complete(); return; }
+    let run = 0, alive = true;
+    const wasHome = g.home;
+    const play = async () => {
+      const my = ++run; replay.classList.add('hidden');
+      g.home = false;                                   // 站長回到壁畫裡的關卡：這一步先跳出來（3D）
+      for (let i = 0; i < lines.length; i++) {
+        if (!alive || my !== run) return;
+        items.forEach((li, k) => { li.classList.toggle('now', k === i); li.classList.toggle('said', k < i); });
+        const l = lines[i];
+        await g.say({ text: fmt(l.text || ''), zh: fmt(l.zh || ''), motion: l.motion, point: l.point, audio: l.audio });
+      }
+      if (!alive || my !== run) return;
+      items.forEach((li) => { li.classList.remove('now'); li.classList.add('said'); });
+      replay.classList.remove('hidden'); ctx.complete();
+    };
+    replay.onclick = play;
+    ctx.cleanup = () => { alive = false; run++; if (wasHome || ctx.level?.guideHome) g.setHome(true); };
+    play();
+  },
+
   // 掃描解鎖：到壁畫前掃描指定的地方，掃到才算完成
   scan(s, body, ctx) {
     body.innerHTML = `<div class="wall-badge">🧱 走到壁畫前掃描</div>` + prompt(s, '📷 ') +

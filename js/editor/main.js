@@ -741,6 +741,7 @@ function renderLevelProps(P, lv) {
     if (t === 'custom') Object.assign(s, { rules: [], done: [] });
     if (t === 'hotspot') Object.assign(s, { targets: [], mode: 'all' });
     if (t === 'order') Object.assign(s, { items: [] });
+    if (t === 'guide') Object.assign(s, { lines: [{ text: '', zh: '', motion: 'wave' }] });
     if (t === 'fill') Object.assign(s, { text: '', answers: [], bank: [] });
     if (t === 'memory' || t === 'drag') Object.assign(s, { pairs: [] });
     if (t === 'scan') Object.assign(s, { target: 0 });

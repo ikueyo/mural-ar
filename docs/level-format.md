@@ -232,6 +232,15 @@ anims/…          ← 用到的去背動畫
 
 `choice`、`wall`、`drag`、`hotspot`、`order`、`fill`、`memory` 可以加 `"seconds": 10`：畫面上方出現倒數條，時間到算答錯一次，這一步重來。
 
+### 貓站長說話 `guide`
+
+站長（3D）跳出來，依序說完每一句才能按「下一步」；`guideHome` 的關卡，離開這一步時站長自動回到壁畫裡。
+
+```json
+{ "type": "guide", "prompt": "",
+  "lines": [ { "text": "Welcome to the MRT!", "zh": "歡迎來到捷運站！", "motion": "wave", "point": "", "audio": "audio/L1-01.m4a" } ] }
+```
+
 ### 聽指令快點 `listenTap`
 
 ```json

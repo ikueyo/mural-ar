@@ -137,7 +137,7 @@ export function filesOf(proj) {
   const acts = [...(proj.rules || []).flatMap((r) => r.do || [])];
   f.push(proj.guide?.greet?.audio);
   for (const l of proj.levels) for (const s of l.steps) {
-    f.push(s.audio, s.listen?.audio, ...(s.rounds || []).map((r) => r.audio));
+    f.push(s.audio, s.listen?.audio, ...(s.rounds || []).map((r) => r.audio), ...(s.lines || []).map((l) => l.audio));
     acts.push(...(s.rules || []).flatMap((r) => r.do || []));
   }
   for (const a of acts) f.push(a.audio);

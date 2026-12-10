@@ -216,3 +216,4 @@ body.editor ::-webkit-scrollbar-track { background: transparent; }
 body.unsaved .float-save { display: block; }
 body.unsaved:has(.emain.testing) .float-save { display: none; }
 .motion-btns { display: flex; flex-wrap: wrap; gap: 6px; margin: 6px 0 8px; }
+body.unsaved #props { padding-bottom: 64px; }   /* 右下角的儲存鈕不要蓋到面板最下面的按鈕 */

@@ -76,6 +76,12 @@ export function checkProject(p, name) {
           if ((s.pairs || []).some((x) => !x[0] || !x[1]?.trim())) add('error', W, '有一對牌沒填完整', g);
           missing((s.pairs || []).map((x) => x[0]).filter(Boolean), '牌組');
           break;
+        case 'guide': {
+          const ls = (s.lines || []).filter((l) => l.text?.trim() || l.zh?.trim());
+          if (!ls.length) add('error', W, '站長還沒有要說的話', g);
+          (s.lines || []).forEach((l, k) => { if (l.point && !obj(l.point)) add('error', W, `第 ${k + 1} 句要指的物件已經被刪除（${l.point}）`, g); });
+          break;
+        }
         case 'listenTap': {
           const rs = s.rounds || [];
           if (!rs.length) add('error', W, '還沒有任何回合', g);

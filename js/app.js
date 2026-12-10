@@ -329,7 +329,7 @@ function renderStep() {
   const next = $('#pNext');
   next.disabled = true; next.textContent = state.stepIndex === lv.steps.length - 1 ? '完成這一關 ✓' : '下一步 →';
   const ctx = state.ctx = {
-    proj: state.proj, mural: state.mural, say, rt: state.rt,
+    proj: state.proj, mural: state.mural, say, rt: state.rt, guide: state.guide, level: lv,
     recKey: `${state.group}:${lv.id}:${state.stepIndex}`,
     complete: () => { ctx.stopTimer?.(); next.disabled = false; next.classList.add('pulse'); },
     challenge: state.challenge,

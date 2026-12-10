@@ -249,3 +249,11 @@ body.preview .top.overlay .pill[data-go] { display: none; }
 .lt-dots i { width: 16px; height: 16px; border-radius: 50%; background: #e7e0cf; }
 .lt-dots i.now { background: #4aa3ff; animation: breathe 1s infinite; } .lt-dots i.ok { background: #3fa34d; } .lt-dots i.no { background: #e5484d; }
 .lt-say { font-size: 22px; font-weight: 800; color: var(--navy); min-height: 30px; margin: 4px 0 8px; }
+
+/* 貓站長說話（步驟）：正在說的那句亮起來 */
+.gs-lines { list-style: none; padding: 0; margin: 8px 0; display: grid; gap: 8px; }
+.gs-lines li { padding: 10px 12px; border-radius: 12px; background: #fff; border: 2px solid #eadfcd; opacity: .55; transition: opacity .2s, border-color .2s; }
+.gs-lines li b { display: block; font-size: 17px; }
+.gs-lines li span { display: block; font-size: 14px; color: #7a6a55; margin-top: 2px; }
+.gs-lines li.now { opacity: 1; border-color: var(--accent, #f08a1c); box-shadow: 0 2px 10px #f08a1c33; }
+.gs-lines li.said { opacity: 1; }

@@ -936,6 +936,37 @@ function renderGuideProps(P) {
     field('打招呼的動作', sel(Object.entries(MOTIONS), g.greet.motion || 'wave', (v) => { g.greet.motion = v; changed(); })),
     h('div', { class: 'note' }, '學生點導覽角色時：如果「規則」裡有設定點它要做什麼，就照規則；沒有的話，它會唸出這一步的「提示」；在地圖上則提醒下一關。關卡步驟裡按「💡 提示」時，它也會出來說。'));
 
+  // 動作預覽：一個一個按，看站長怎麼動
+  const mv = h('div', { class: 'sec motion-preview' });
+  let reel = 0;
+  const showMotion = async (m) => {
+    sfx.unlockAudio();
+    if (!E.preview3d) { E.preview3d = true; syncPreview(); }
+    const gd = editorGuide(); if (!gd) return null;
+    if (gd.home) gd.home = false;                       // 預覽一律跳出來看（3D）
+    if (gd.state !== 'out') await gd.come({ instant: gd.state === 'in' });
+    clearTimeout(E._motionStop);
+    if (m === 'idle') { gd.stopMotion(); return gd; }
+    gd.motion(m, m === 'talk');
+    if (m === 'talk') E._motionStop = setTimeout(() => gd.stopMotion(), 2400);   // 說話會一直動，預覽 2.4 秒就停
+    return gd;
+  };
+  const playBtn = (m, label) => btn(label, () => { reel++; showMotion(m); }, 'small');
+  mv.append(h('h4', {}, '動作預覽'),
+    h('p', { class: 'muted' }, '按一下，站長會在左下角跳出來做一次這個動作（自動開啟下方「🐱 開啟3D模型」）。'),
+    h('div', { class: 'motion-btns' }, playBtn('idle', '待機'), ...Object.entries(MOTIONS).map(([m, zh]) => playBtn(m, zh))),
+    row(btn('▶ 全部輪流播一次', async () => {
+      const my = ++reel;
+      for (const m of Object.keys(MOTIONS)) {
+        if (my !== reel) return;
+        const gd = await showMotion(m); if (!gd) return;
+        toast(`${MOTIONS[m]}（${m}）`, 1600);
+        await new Promise((r) => setTimeout(r, m === 'talk' ? 2600 : 1900));
+      }
+      if (my === reel) showMotion('idle');
+    }), btn('■ 停', () => { reel++; showMotion('idle'); }, 'small')));
+  P.append(mv);
+
   // 3D 模型
   const box = h('div', { class: 'sec' });
   P.append(box);

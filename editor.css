@@ -215,3 +215,4 @@ body.editor ::-webkit-scrollbar-track { background: transparent; }
 .float-save:hover { background: #d16f0c; }
 body.unsaved .float-save { display: block; }
 body.unsaved:has(.emain.testing) .float-save { display: none; }
+.motion-btns { display: flex; flex-wrap: wrap; gap: 6px; margin: 6px 0 8px; }

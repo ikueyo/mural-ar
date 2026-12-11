@@ -41,7 +41,7 @@ export function audioIn(E, value, onChange, { cls = 'w-file', text = null, role 
     try { const path = await E.ttsMake(t, role); if (path) { input.value = path; onChange(path); new Audio(E.url(path)).play().catch(() => {}); } }
     finally { gen.disabled = false; }
   }, 'icon');
-  if (gen) gen.title = '使用kokoro生成語音（' + (role === 'guide' ? '貓站長的聲音' : '其他角色／旁白的聲音') + '）';
+  if (gen) gen.title = '產生語音（' + (role === 'guide' ? '貓站長的聲音' : '其他角色／旁白的聲音') + '；語音來源在「導覽」分頁設定）';
   return h('span', { class: 'audio-in' }, input, ...(gen ? [gen] : []), pick, play);
 }
 // 英文欄位旁的 🔊 試聽（用跟 iPad 一樣的語音唸一次）

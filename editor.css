@@ -226,3 +226,4 @@ body.unsaved #props { padding-bottom: 64px; }   /* 右下角的儲存鈕不要�
 .act > .full > .with-listen > input { flex: 1 1 auto; min-width: 0; }
 /* 錄音檔欄位：看得到檔名 */
 .audio-in input.w-file { width: 170px; min-width: 120px; }
+.w-key { width: 230px; }

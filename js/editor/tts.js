@@ -7,7 +7,12 @@ export const VOICES = [
   ['am_liam', 'Liam（男，美式）'], ['am_santa', 'Santa（男，美式，老爺爺）'],
   ['bf_emma', 'Emma（女，英式）'], ['bf_isabella', 'Isabella（女，英式）'], ['bm_george', 'George（男，英式）'], ['bm_fable', 'Fable（男，英式）'],
 ];
-export const TTS_DEFAULTS = { guideVoice: 'af_bella', guideSpeed: 1, voice: 'af_heart', speed: 0.9, lexicon: '' };
+export const TTS_DEFAULTS = {
+  engine: 'kokoro', guideVoice: 'af_bella', guideSpeed: 1, voice: 'af_heart', speed: 0.9, lexicon: '',
+  // Azure：貓站長預設用女童聲 Ana、音高調高一點；旁白用 Jenny 開心的語氣
+  azGuideVoice: 'en-US-AnaNeural', azGuideStyle: '', azGuideRate: '+5%', azGuidePitch: '+10%',
+  azVoice: 'en-US-JennyNeural', azStyle: 'cheerful', azRate: '-5%', azPitch: '+0%',
+};
 export const ttsCfg = (proj) => ({ ...TTS_DEFAULTS, ...(proj.tts || {}) });
 
 // 唸法對照：每行「原文 = 唸法」，只影響產生語音，畫面上的字不變

@@ -269,5 +269,7 @@ anims/…          ← 用到的去背動畫
 - `guideVoice`／`guideSpeed`：貓站長說的話（打招呼、導覽角色說話、貓站長說話步驟、聽指令快點的回合）
 - `voice`／`speed`：其他（說英文動作、朗讀示範、聽力題）
 - `lexicon`：唸法對照，每行「原文 = 唸法」，只影響產生的語音
+- `engine`：`kokoro`（預設）或 `azure`
+- Azure：`azGuideVoice`／`azGuideStyle`／`azGuideRate`／`azGuidePitch`（貓站長），`azVoice`／`azStyle`／`azRate`／`azPitch`（其他）。區域記在編輯器所在電腦的瀏覽器；**金鑰只暫存在編輯器畫面的記憶體**，不寫進專案、不存進瀏覽器
 - 含 `{變數}` 的句子不能事先產生，播放時用 iPad 的電腦語音
 

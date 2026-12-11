@@ -9,7 +9,7 @@ import { checkProject } from './check.js';
 import { MOTIONS, GUIDE_DEFAULTS, Guide } from '../guide.js';
 import { alignDialog, rebaseProject } from './align.js';
 import { VOICES, ttsCfg, applyLexicon, ttsPath, loadTTS, synth, audioSlots } from './tts.js';
-import { azureKey, azureRegion, azureVoices, azureSynth, AZURE_REGIONS, AZURE_VOICES_DEFAULT, STYLE_ZH } from './azure-tts.js';
+import { elevenKey, elevenVoices, elevenModels, elevenSynth, hasTags, ELEVEN_VOICES_DEFAULT, ELEVEN_MODELS_DEFAULT, ELEVEN_TAGS, ELEVEN_STABILITY } from './eleven-tts.js';
 
 // 螢幕比例：測試模式與「🐱 開啟3D模型」預覽共用（尺寸是瀏覽器裡的 CSS 像素）
 const DEVICES = {
@@ -66,29 +66,31 @@ function ttsProgress() {
 // 依角色（貓站長／其他）和語音來源，決定用哪個聲音；key 決定檔名（設定不同就是不同檔案）
 function voiceFor(role) {
   const c = ttsCfg(E.proj), g = role === 'guide';
-  if (c.engine === 'azure') {
-    const o = { voice: g ? c.azGuideVoice : c.azVoice, style: (g ? c.azGuideStyle : c.azStyle) || '', rate: (g ? c.azGuideRate : c.azRate) || '+0%', pitch: (g ? c.azGuidePitch : c.azPitch) || '+0%' };
-    return { engine: 'azure', key: `az|${o.voice}|${o.style}|${o.pitch}`, speed: o.rate, make: (t) => azureSynth(t, o) };
+  if (c.engine === 'eleven') {
+    const o = { model: c.elModel, voiceId: g ? c.elGuideVoice : c.elVoice, tag: hasTags(c.elModel) ? (g ? c.elGuideTag : c.elTag) || '' : '',
+      stability: g ? c.elGuideStability : c.elStability, speed: hasTags(c.elModel) ? 1 : Number(g ? c.elGuideSpeed : c.elSpeed) || 1 };
+    return { engine: 'eleven', key: `el|${o.voiceId}|${o.model}|${o.tag}|${o.stability}`, speed: o.speed, prefix: 'tts-el-', make: (t) => elevenSynth(t, o) };
   }
   const voice = g ? c.guideVoice : c.voice, speed = Number(g ? c.guideSpeed : c.speed) || 1;
   return { engine: 'kokoro', key: voice, speed, make: (t, onProgress) => synth(t, voice, speed, onProgress) };
 }
-function needAzureKey() {
-  if (ttsCfg(E.proj).engine !== 'azure' || azureKey.has()) return false;
-  alert('要用 Azure 語音，請先到「導覽」分頁 → 點「貓站長」→「生成語音」，貼上 Azure 金鑰。\n\n（金鑰只暫存在這個畫面，重新整理或關掉後要再貼一次）');
+function needKey() {
+  if (ttsCfg(E.proj).engine !== 'eleven' || elevenKey.has()) return false;
+  alert('要用 ElevenLabs，請先到「導覽」分頁 → 點「貓站長」→「生成語音」，貼上 ElevenLabs 金鑰。\n\n（金鑰只暫存在這個畫面，重新整理或關掉後要再貼一次）');
   return true;
 }
+const engineName = (e) => (e === 'eleven' ? 'ElevenLabs' : 'kokoro');
 // 產生一句：回傳存進專案的路徑（audio/tts-xxxx.mp3）
 E.ttsMake = async (text, role = 'other', { quiet = false } = {}) => {
   const c = ttsCfg(E.proj);
   if (/\{[^}]*\}/.test(text)) { if (!quiet) alert('這句有 {變數}，每次唸的內容不一樣，不能事先產生語音。\n播放時會用 iPad 的電腦語音唸。'); return null; }
   const said = applyLexicon(text, c.lexicon);
   if (!said) { if (!quiet) toast('沒有英文可以唸'); return null; }
-  if (needAzureKey()) return null;
-  const v = voiceFor(role), path = ttsPath(said, v.key, v.speed);
+  if (needKey()) return null;
+  const v = voiceFor(role), path = ttsPath(said, v.key, v.speed, v.prefix);
   if (E.files.has(path)) return path;                      // 同一句已經產生過
   const prog = v.engine === 'kokoro' ? ttsProgress() : { onProgress: null, done() {} };
-  if (!quiet) status(v.engine === 'azure' ? 'Azure 語音產生中…' : '使用kokoro生成語音中…', true);
+  if (!quiet) status(`使用${engineName(v.engine)}生成語音中…`, true);
   try {
     const blob = await v.make(said, prog.onProgress);
     putFile(path, blob);
@@ -108,6 +110,7 @@ function serialize(p = E.proj) {
   return {
     format: 'mural-levels/1', id: p.id, title: p.title, canvas: p.canvas, entry: p.entry,
     ...(p.guide?.object ? { guide: clean(p.guide) } : {}),
+    ...(p.tts ? { tts: clean(Object.fromEntries(Object.entries(p.tts).filter(([k]) => !/^az[A-Z]/.test(k)))) } : {}),
     variables: clean(p.variables || []), rules: clean(p.rules || []),
     objects: p.objects.map((o) => Object.fromEntries(OBJ_KEYS.filter((k) => o[k] !== undefined).map((k) => [k, clean(o[k])]))),
     landmarks: p.landmarks.map(({ bbox, ...lm }) => clean(lm)),
@@ -989,14 +992,14 @@ function renderGuideProps(P) {
     field('打招呼的動作', sel(Object.entries(MOTIONS), g.greet.motion || 'wave', (v) => { g.greet.motion = v; changed(); })),
     h('div', { class: 'note' }, '學生點導覽角色時：如果「規則」裡有設定點它要做什麼，就照規則；沒有的話，它會唸出這一步的「提示」；在地圖上則提醒下一關。關卡步驟裡按「💡 提示」時，它也會出來說。'));
 
-  // 生成語音：語音來源（Kokoro／Azure）、聲音設定、一次產生全部
+  // 生成語音：語音來源（Kokoro／ElevenLabs）、聲音設定、一次產生全部
   const tc = () => { E.proj.tts = { ...ttsCfg(E.proj), ...(E.proj.tts || {}) }; return E.proj.tts; };
   const setT = (k, redraw = false) => (v) => { tc()[k] = v; changed({ markers: false, props: redraw }); };
-  const cfgNow = ttsCfg(E.proj), az = cfgNow.engine === 'azure';
+  const cfgNow = ttsCfg(E.proj), el = cfgNow.engine === 'eleven';
   const sample = async (role, text) => {
-    if (needAzureKey()) return;
+    if (needKey()) return;
     const v = voiceFor(role), prog = v.engine === 'kokoro' ? ttsProgress() : { onProgress: null, done() {} };
-    status(v.engine === 'azure' ? 'Azure 語音產生中…' : '使用kokoro生成語音中…', true);
+    status(`使用${engineName(v.engine)}生成語音中…`, true);
     try { const b = await v.make(applyLexicon(text, cfgNow.lexicon), prog.onProgress); new Audio(URL.createObjectURL(b)).play(); status('試聽中', E.dirty.size > 0); }
     catch (e) { alert('產生語音失敗：' + e.message); status('產生語音失敗', E.dirty.size > 0); }
     finally { prog.done(); }
@@ -1008,8 +1011,8 @@ function renderGuideProps(P) {
   const GUIDE_SAMPLE = "Hi! I'm Mikan, the station master. Let's go!", OTHER_SAMPLE = 'We can get there by light rail.';
   ttsBox.append(h('h4', {}, '生成語音'),
     h('p', { class: 'muted' }, '把打好的英文變成 mp3，存進專案的 audio 資料夾，學生的 iPad 沒網路也能播。每個錄音欄位旁的 🤖 可以單句產生。'),
-    field('語音來源', sel([['kokoro', '使用kokoro生成語音（免費，在這台電腦產生）'], ['azure', 'Azure 語音（要金鑰，有兒童聲、有情緒）']], cfgNow.engine, setT('engine', true))));
-  if (!az) {
+    field('語音來源', sel([['kokoro', '使用kokoro生成語音（免費，在這台電腦產生）'], ['eleven', 'ElevenLabs（要金鑰，聲音最生動）']], cfgNow.engine, setT('engine', true))));
+  if (!el) {
     const voiceSel = (k) => sel(VOICES, cfgNow[k], setT(k));
     const speedSel = (k) => sel([['0.8', '慢'], ['0.9', '稍慢'], ['1', '正常'], ['1.1', '稍快']], String(cfgNow[k]), (v) => setT(k)(Number(v)));
     ttsBox.append(h('p', { class: 'muted' }, '第一次使用要連網下載語音模型（約 90MB），之後不用再下載。'),
@@ -1017,37 +1020,53 @@ function renderGuideProps(P) {
       row(field('其他角色／旁白的聲音', voiceSel('voice')), field('語速', speedSel('speed')), btn('▶ 試聽', () => sample('other', OTHER_SAMPLE), 'small')));
   } else {
     // 金鑰：password 欄位，只放在記憶體
-    const keyIn = h('input', { type: 'password', autocomplete: 'off', placeholder: '貼上 Azure 語音服務的金鑰', class: 'w-key' });
-    keyIn.value = azureKey.get();
-    keyIn.addEventListener('input', () => { azureKey.set(keyIn.value); keyState.textContent = azureKey.has() ? '✅ 已貼上（只暫存在這個畫面）' : ''; });
-    const keyState = h('span', { class: 'muted' }, azureKey.has() ? '✅ 已貼上（只暫存在這個畫面）' : '');
-    const list = E.azVoices || AZURE_VOICES_DEFAULT;
-    const opts = list.map((v) => [v.name, v.label]);
-    const pick = (name) => list.find((v) => v.name === name);
-    const styleSel = (vk, sk) => sel([['', '（一般）'], ...((pick(cfgNow[vk])?.styles) || []).map((x) => [x, `${STYLE_ZH[x] || x}（${x}）`])], cfgNow[sk] || '', setT(sk));
-    const voiceSel = (vk, sk) => sel(opts.some(([n]) => n === cfgNow[vk]) ? opts : [[cfgNow[vk], cfgNow[vk]], ...opts], cfgNow[vk], (v) => { tc()[vk] = v; if (!(pick(v)?.styles || []).includes(cfgNow[sk])) tc()[sk] = ''; changed({ markers: false, props: true }); });
-    const pct = (k, items) => sel(items, cfgNow[k] || '+0%', setT(k));
-    const RATES = [['-15%', '慢'], ['-5%', '稍慢'], ['+0%', '正常'], ['+5%', '稍快'], ['+10%', '快一點'], ['+20%', '快']];
-    const PITCH = [['-10%', '低一點'], ['+0%', '原本'], ['+10%', '高一點'], ['+20%', '高（卡通感）'], ['+30%', '很高']];
+    const keyIn = h('input', { type: 'password', autocomplete: 'off', placeholder: '貼上 ElevenLabs 的 API 金鑰', class: 'w-key' });
+    keyIn.value = elevenKey.get();
+    const keyState = h('span', { class: 'muted' }, elevenKey.has() ? '✅ 已貼上（只暫存在這個畫面）' : '');
+    keyIn.addEventListener('input', () => { elevenKey.set(keyIn.value); keyState.textContent = elevenKey.has() ? '✅ 已貼上（只暫存在這個畫面）' : ''; });
+    const voices = E.elVoices || ELEVEN_VOICES_DEFAULT, models = E.elModels || ELEVEN_MODELS_DEFAULT;
+    const ID = '__id';
+    const voiceSel = (k) => {
+      const opts = voices.map((v) => [v.id, v.label]);
+      if (!opts.some(([id]) => id === cfgNow[k])) opts.unshift([cfgNow[k], `聲音 ID：${cfgNow[k]}`]);
+      opts.push([ID, '✏️ 貼上聲音 ID…']);
+      return sel(opts, cfgNow[k], (v) => {
+        if (v !== ID) return setT(k)(v);
+        const id = (prompt('貼上 ElevenLabs 的聲音 ID（在 My Voices 點聲音 → ⋯ → Copy voice ID）') || '').trim();
+        if (id) tc()[k] = id;
+        changed({ markers: false, props: true });
+      });
+    };
+    const tags = hasTags(cfgNow.elModel);
+    const modelOpts = models.some(([m]) => m === cfgNow.elModel) ? models : [[cfgNow.elModel, cfgNow.elModel], ...models];
+    const stab = (k) => sel(ELEVEN_STABILITY, String(cfgNow[k]), (v) => setT(k)(Number(v)));
+    const speedSel = (k) => sel([['0.8', '慢'], ['0.9', '稍慢'], ['0.95', '稍慢一點'], ['1', '正常'], ['1.1', '稍快']], String(cfgNow[k]), (v) => setT(k)(Number(v)));
+    const second = (tk, sk) => (tags ? field('語氣標籤', sel(ELEVEN_TAGS, cfgNow[tk] || '', setT(tk))) : field('語速', speedSel(sk)));
     ttsBox.append(
-      row(field('區域（要跟 Azure 上建立語音服務時選的一樣）', sel(AZURE_REGIONS, azureRegion.get(), (v) => azureRegion.set(v)))),
       field('金鑰', row(keyIn, keyState)),
-      h('p', { class: 'muted' }, '🔒 金鑰只暫存在這個畫面：不會存進專案、不會發布到網站，重新整理或關掉編輯器後要再貼一次。請使用 Azure 的 Free（F0）方案，用完免費額度會停用，不會扣款。'),
-      row(btn('連線並載入聲音清單', async (ev) => {
-        if (!azureKey.has()) return alert('請先貼上金鑰');
-        const b = ev.currentTarget; b.disabled = true; status('連線 Azure 中…', E.dirty.size > 0);
-        try { E.azVoices = await azureVoices(); toast(`✅ 連線成功，載入 ${E.azVoices.length} 個英文聲音`); changed({ markers: false, props: true }); }
-        catch (e) { alert('連線失敗：' + e.message); }
+      h('p', { class: 'muted' }, '🔒 金鑰只暫存在這個畫面：不會存進專案、不會發布到網站，重新整理或關掉編輯器後要再貼一次。建金鑰時只打開「Text to Speech」和「Voices（讀取）」，並設定每月額度上限。'),
+      row(btn('連線並載入我的聲音', async (ev) => {
+        if (!elevenKey.has()) return alert('請先貼上金鑰');
+        const b = ev.currentTarget; b.disabled = true; status('連線 ElevenLabs 中…', E.dirty.size > 0);
+        try {
+          E.elVoices = await elevenVoices();
+          try { const m = await elevenModels(); if (m.length) E.elModels = m; } catch {}       // 金鑰沒開模型權限也沒關係
+          toast(`✅ 連線成功，載入 ${E.elVoices.length} 個聲音`); changed({ markers: false, props: true });
+        } catch (e) { alert('連線失敗：' + e.message + '\n\n如果金鑰沒有開「Voices（讀取）」，也可以在聲音選單選「✏️ 貼上聲音 ID…」直接使用。'); }
         finally { b.disabled = false; status(E.dirty.size ? '有未儲存的修改' : '已連線', E.dirty.size > 0); }
-      }, 'small'), h('span', { class: 'muted' }, E.azVoices ? `已載入 ${E.azVoices.length} 個聲音` : '（還沒載入：先列出常用的幾個）')),
-      row(field('貓站長的聲音', voiceSel('azGuideVoice', 'azGuideStyle')), field('情緒', styleSel('azGuideVoice', 'azGuideStyle'))),
-      row(field('語速', pct('azGuideRate', RATES)), field('音高', pct('azGuidePitch', PITCH)), btn('▶ 試聽', () => sample('guide', GUIDE_SAMPLE), 'small')),
-      row(field('其他角色／旁白的聲音', voiceSel('azVoice', 'azStyle')), field('情緒', styleSel('azVoice', 'azStyle'))),
-      row(field('語速', pct('azRate', RATES)), field('音高', pct('azPitch', PITCH)), btn('▶ 試聽', () => sample('other', OTHER_SAMPLE), 'small')),
-      h('p', { class: 'muted' }, '兒童聲（Ana、Maisie）沒有情緒可選，可以把音高調高一點、語速稍快，聽起來更活潑。'));
+      }, 'small'), h('span', { class: 'muted' }, E.elVoices ? `已載入 ${E.elVoices.length} 個聲音（⭐ 是你自己的聲音）` : '（還沒載入：先列出幾個內建聲音）')),
+      field('模型', sel(modelOpts, cfgNow.elModel, setT('elModel', true))),
+      field('貓站長的聲音', voiceSel('elGuideVoice')),
+      row(second('elGuideTag', 'elGuideSpeed'), field('表情', stab('elGuideStability')), btn('▶ 試聽', () => sample('guide', GUIDE_SAMPLE), 'small')),
+      field('其他角色／旁白的聲音', voiceSel('elVoice')),
+      row(second('elTag', 'elSpeed'), field('表情', stab('elStability')), btn('▶ 試聽', () => sample('other', OTHER_SAMPLE), 'small')),
+      h('p', { class: 'muted' }, tags
+        ? '語氣標籤（例如 [excited]）只會送去產生語音，學生畫面上不會出現。想要貓站長的專屬聲音：在 ElevenLabs 的 Voice Design 用文字描述設計，存到 My Voices，再按「連線並載入我的聲音」。'
+        : '這個模型不支援語氣標籤，可以調語速。想要更有表情，請改用 v3／v4 模型。'),
+      h('p', { class: 'muted' }, '📝 免費方案的聲音需要標註出處：用 ElevenLabs 產生的語音，學生端「集章總覽」會自動加上一行「部分英文語音由 ElevenLabs（elevenlabs.io）產生」。免費方案不能商用，學校課堂使用沒問題。'));
   }
   const runAll = async (ev, list, verb) => {
-    if (needAzureKey()) return;
+    if (needKey()) return;
     const b = ev.currentTarget; b.disabled = true; let ok = 0;
     try {
       for (const [i, s] of list.entries()) {
@@ -1067,7 +1086,7 @@ function renderGuideProps(P) {
     row(btn('🤖 全部生成（只補還沒有語音檔的句子）', (ev) => {
       const todo = audioSlots(E.proj).filter((x) => !x.audio);
       if (!todo.length) return toast('每一句都已經有語音檔了');
-      if (!confirm(`要用「${az ? 'Azure 語音' : 'Kokoro'}」產生 ${todo.length} 句語音嗎？\n\n已經有錄音檔的句子不會動。產生完記得存檔。`)) return;
+      if (!confirm(`要用「${el ? 'ElevenLabs' : 'Kokoro'}」產生 ${todo.length} 句語音嗎？\n\n已經有錄音檔的句子不會動。產生完記得存檔。`)) return;
       return runAll(ev, todo, '產生');
     }), btn('換聲音後重新產生全部 AI 語音', (ev) => {
       const ai = audioSlots(E.proj).filter((x) => /^audio\/tts-/.test(x.audio || ''));

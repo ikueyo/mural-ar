@@ -1,4 +1,4 @@
-import { loadProject, projectFiles } from './project.js';
+import { loadProject, projectFiles, filesOf } from './project.js';
 import { Mural } from './mural.js';
 import { Runtime } from './runtime.js';
 import { STEPS, setFormatter, refreshTemplates } from './steps.js';
@@ -418,6 +418,8 @@ async function renderSummary() {
   $('#sumTitle').textContent = `闖關紀錄：${done} / ${p.levels.length} 關` + (golden() ? '　🎫 金色車票' : '');
   const words = p.levels.filter((l) => state.progress.levels[l.id] && l.reward?.word).map((l) => l.reward.word);
   $('#sumWords').textContent = words.length ? `收集到的單字：${words.join('、')}` : '';
+  // 用 ElevenLabs 產生的語音（檔名 tts-el-）要標註出處
+  $('#sumCredit').classList.toggle('hidden', !filesOf(p).some((f) => /(^|\/)tts-el-/.test(f)));
   const rows = await Promise.all(p.levels.map(async (lv) => {
     const t = state.progress.levels[lv.id];
     const recs = [];

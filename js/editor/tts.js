@@ -9,11 +9,13 @@ export const VOICES = [
 ];
 export const TTS_DEFAULTS = {
   engine: 'kokoro', guideVoice: 'af_bella', guideSpeed: 1, voice: 'af_heart', speed: 0.9, lexicon: '',
-  // Azure：貓站長預設用女童聲 Ana、音高調高一點；旁白用 Jenny 開心的語氣
-  azGuideVoice: 'en-US-AnaNeural', azGuideStyle: '', azGuideRate: '+5%', azGuidePitch: '+10%',
-  azVoice: 'en-US-JennyNeural', azStyle: 'cheerful', azRate: '-5%', azPitch: '+0%',
+  // ElevenLabs：貓站長用年輕活潑的聲音加 [excited]；旁白用溫和的聲音
+  elModel: 'eleven_v3', elGuideVoice: 'cgSgspJ2msm6clMCkdW9', elGuideTag: '[excited]', elGuideStability: 0.5, elGuideSpeed: 1,
+  elVoice: 'EXAVITQu4vr4xnSDxMaL', elTag: '', elStability: 0.5, elSpeed: 0.95,
 };
-export const ttsCfg = (proj) => ({ ...TTS_DEFAULTS, ...(proj.tts || {}) });
+const ENGINES = ['kokoro', 'eleven'];
+// 舊設定（例如已經移除的 Azure）一律退回 Kokoro
+export const ttsCfg = (proj) => { const c = { ...TTS_DEFAULTS, ...(proj.tts || {}) }; if (!ENGINES.includes(c.engine)) c.engine = 'kokoro'; return c; };
 
 // 唸法對照：每行「原文 = 唸法」，只影響產生語音，畫面上的字不變
 export function applyLexicon(text, lexicon = '') {
@@ -26,10 +28,11 @@ export function applyLexicon(text, lexicon = '') {
   return t;
 }
 // 同一句、同一個聲音、同樣語速 → 同一個檔名（重複的句子不會產生兩次）
-export function ttsPath(text, voice, speed) {
+// ElevenLabs 產生的檔名是 tts-el-xxxx.mp3（學生端看到這種檔案，會在集章總覽標註出處）
+export function ttsPath(text, voice, speed, prefix = 'tts-') {
   let h = 0x811c9dc5; const s = `${voice}|${speed}|${text}`;
   for (let i = 0; i < s.length; i++) { h ^= s.charCodeAt(i); h = Math.imul(h, 0x01000193); }
-  return `audio/tts-${(h >>> 0).toString(16).padStart(8, '0')}.mp3`;
+  return `audio/${prefix}${(h >>> 0).toString(16).padStart(8, '0')}.mp3`;
 }
 
 let worker = null, seq = 0; const waiting = new Map();

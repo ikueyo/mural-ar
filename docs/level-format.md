@@ -260,7 +260,7 @@ anims/…          ← 用到的去背動畫
 
 ## 使用kokoro生成語音（`tts`）
 
-編輯器「導覽」分頁可以把英文句子用 Kokoro（開源 AI 語音，在編輯器的瀏覽器裡執行）產生成 mp3，存成 `audio/tts-xxxxxxxx.mp3`，填進該句的 `audio`。學生端只是播放 mp3，離線也能用。
+編輯器「導覽」分頁可以把英文句子用 Kokoro（開源 AI 語音，在編輯器的瀏覽器裡執行）或 ElevenLabs（雲端，要金鑰）產生成 mp3，存成 `audio/tts-xxxxxxxx.mp3`，填進該句的 `audio`。學生端只是播放 mp3，離線也能用。
 
 ```json
 "tts": { "guideVoice": "af_bella", "guideSpeed": 1, "voice": "af_heart", "speed": 0.9, "lexicon": "Shoushan = Show shan" }
@@ -269,7 +269,8 @@ anims/…          ← 用到的去背動畫
 - `guideVoice`／`guideSpeed`：貓站長說的話（打招呼、導覽角色說話、貓站長說話步驟、聽指令快點的回合）
 - `voice`／`speed`：其他（說英文動作、朗讀示範、聽力題）
 - `lexicon`：唸法對照，每行「原文 = 唸法」，只影響產生的語音
-- `engine`：`kokoro`（預設）或 `azure`
-- Azure：`azGuideVoice`／`azGuideStyle`／`azGuideRate`／`azGuidePitch`（貓站長），`azVoice`／`azStyle`／`azRate`／`azPitch`（其他）。區域記在編輯器所在電腦的瀏覽器；**金鑰只暫存在編輯器畫面的記憶體**，不寫進專案、不存進瀏覽器
+- `engine`：`kokoro`（預設）或 `eleven`（ElevenLabs）
+- ElevenLabs：`elModel`（例如 `eleven_v3`）；貓站長 `elGuideVoice`（聲音 ID）／`elGuideTag`（語氣標籤，例如 `[excited]`，只有 v3／v4 模型會用，畫面上不顯示）／`elGuideStability`（0、0.5、1）／`elGuideSpeed`；其他 `elVoice`／`elTag`／`elStability`／`elSpeed`。**金鑰只暫存在編輯器畫面的記憶體**，不寫進專案、不存進瀏覽器
+- ElevenLabs 產生的檔案叫 `audio/tts-el-xxxxxxxx.mp3`；專案裡有這種檔案時，學生端「集章總覽」會顯示出處（免費方案的規定）
 - 含 `{變數}` 的句子不能事先產生，播放時用 iPad 的電腦語音
 

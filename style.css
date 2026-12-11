@@ -45,6 +45,7 @@ h1 { margin: 6px 0 4px; font-size: 40px; letter-spacing: .08em; }
 .bar > div { height: 100%; width: 0; background: var(--green); transition: width .2s; }
 .msg { color: #6b6250; font-size: 15px; } .msg.small { font-size: 13px; }
 #summary .msg { color: #e8dcc0; }
+#summary .credit { margin-top: 18px; opacity: .7; text-align: center; }
 
 .top { display: flex; justify-content: space-between; align-items: center; gap: 8px; color: #fff; }
 .top.overlay { position: absolute; top: 0; left: 0; right: 0; z-index: 20; padding: max(10px, env(safe-area-inset-top)) 12px 10px;
